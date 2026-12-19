@@ -95,7 +95,7 @@
 | `GET /v1/plans/{plan_id}` | http | core | v1 | core | لا مستهلك خارجي | — | — |
 | `GET /v1/reputation/{subject_type}/{subject_id}` | http | core | v1 | core | market (deferred) | — | — |
 | `GET /v1/reputation/{subject_type}/{subject_id}/signals` | http | core | v1 | core | لا مستهلك خارجي | — | — |
-| `GET /v1/sessions/current` | http | core | v1 | core | market (deferred)، trust (implemented)، tools (implemented) | — | trust:`tests/core-auth.test.ts`<br>trust:`tests/core-live/real-core.test.ts`<br>tools:`tests/identity.test.ts` |
+| `GET /v1/sessions/current` | http | core | v1 | core | market (deferred)، trust (implemented)، tools (implemented) | — | market:`packages/core-client/src/__tests__/client.test.ts`<br>trust:`tests/core-auth.test.ts`<br>trust:`tests/core-live/real-core.test.ts` |
 | `GET /v1/subscriptions/{subscription_id}` | http | core | v1 | core | لا مستهلك خارجي | — | — |
 | `GET /v1/trust/circles/{circle_id}` | http | core | v1 | core | لا مستهلك خارجي | — | — |
 | `GET /v1/trust/overview` | http | core | v1 | core | market (deferred) | — | — |
@@ -111,7 +111,7 @@
 | `move.payment.provider_captured.v1` | event | move-pro | v1 | move-pro (planned) | core (implemented) | — | — |
 | `move.payment.provider_refunded.v1` | event | move-pro | v1 | move-pro (planned) | core (implemented) | — | — |
 | `notification-message.v1` | notification-schema | core | v1 | — | لا مستهلك خارجي | — | — |
-| `POST /v1/access/check` | http | core | v1 | core | market (deferred) | — | — |
+| `POST /v1/access/check` | http | core | v1 | core | market (deferred) | — | market:`packages/core-client/src/__tests__/client.test.ts` |
 | `POST /v1/account-link-review-cases/{review_case_id}/appeal` | http | core | v1 | core (implemented) | لا مستهلك خارجي | — | — |
 | `POST /v1/account-link-review-cases/{review_case_id}/assign` | http | core | v1 | core (implemented) | لا مستهلك خارجي | — | — |
 | `POST /v1/account-link-review-cases/{review_case_id}/decision` | http | core | v1 | core (implemented) | لا مستهلك خارجي | — | — |
