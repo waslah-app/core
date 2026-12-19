@@ -100,6 +100,19 @@ production throughput. A load test on business routes is step D-6 below.
   `'wasla-core'` like every other identity. The CLI's arguments and output are
   unchanged. (`bootstrap:organization` still uses `source_system = 'bootstrap'`
   as its idempotency key; that is unchanged.)
+- Migration 0038 (2026-12-19, ADR 0038, owner decision D-01) scopes channel
+  links per product. Like every migration it is applied with `npm run db:up`
+  under the owner role `wasla_core_owner`, never the runtime role or the
+  superuser. It adds `identity_link.system` with a constant default
+  (`'wasla-core'`). PostgreSQL stores a constant default without rewriting the
+  table, so existing rows are not rewritten. It then swaps
+  `UNIQUE (channel_type, external_id)` for
+  `UNIQUE (system, channel_type, external_id)`. Building the new index holds a
+  short exclusive lock on `identity_link`, so writers wait while it runs; apply
+  it in a quiet window. The rollback (`0038_….down.sql`) refuses to run if one
+  value already exists in two scopes, because restoring the old key would then
+  fail or require merging identities. It has not been applied to any hosted
+  database (no deploy is authorised).
 
 ## 5. Cost estimate (excluding VAT, checked 2026-12-02)
 
