@@ -130,15 +130,23 @@ await check("account-links.trust.link", "POST /v1/account-links", ["wasla-core",
   expect(!("basis_external_id" in r.body), "the channel identifier must not be echoed");
   linkedIdentity = r.body.identity_id;
 });
-await check("account-links.market.same-person", "POST /v1/account-links", ["wasla-core", "wasla-market"], async () => {
+// D-01 / ADR 0038: no automatic linking between products — the same verified
+// channel in another product resolves only in that product's scope.
+let marketIdentity;
+await check("account-links.market.own-identity", "POST /v1/account-links", ["wasla-core", "wasla-market"], async () => {
   const r = await link(E.STACK_MARKET_TOKEN, "mkt-acct-1");
   expect(r.status === 201, `status ${r.status}`);
-  expect(r.body.system === "wasla-market" && r.body.identity_created === false, JSON.stringify(r.body));
-  expect(r.body.identity_id === linkedIdentity, "the exact verified channel must join to the same CORE identity");
+  expect(r.body.system === "wasla-market" && r.body.identity_created === true, JSON.stringify(r.body));
+  expect(r.body.identity_id !== linkedIdentity, "the same channel must not join Trust's identity (D-01)");
+  marketIdentity = r.body.identity_id;
 });
-await check("account-links.move.same-person", "POST /v1/account-links", ["wasla-core", "wasla-move-pro"], async () => {
+await check("account-links.move.own-identity", "POST /v1/account-links", ["wasla-core", "wasla-move-pro"], async () => {
   const r = await link(E.STACK_MOVE_TOKEN, "drv-1");
-  expect(r.status === 201 && r.body.system === "wasla-move" && r.body.identity_id === linkedIdentity, JSON.stringify(r.body));
+  expect(
+    r.status === 201 && r.body.system === "wasla-move" && r.body.identity_created === true &&
+      r.body.identity_id !== linkedIdentity && r.body.identity_id !== marketIdentity,
+    JSON.stringify(r.body),
+  );
 });
 await check("account-links.repeat.idempotent", "POST /v1/account-links", ["wasla-core", "wasla-trust"], async () => {
   const r = await link(E.STACK_TRUST_TOKEN, "trust-acct-1");
@@ -159,7 +167,7 @@ await check("account-links.non-product-refused", "POST /v1/account-links", ["was
 });
 await check("account-links.read", "GET /v1/account-links/{account_id}", ["wasla-core", "wasla-market"], async () => {
   const r = await core(`/v1/account-links/mkt-acct-1-${run}`, { token: E.STACK_MARKET_TOKEN });
-  expect(r.status === 200 && r.body.identity_id === linkedIdentity, `status ${r.status}`);
+  expect(r.status === 200 && r.body.identity_id === marketIdentity, `status ${r.status}`);
   const other = await core(`/v1/account-links/trust-acct-1-${run}`, { token: E.STACK_MARKET_TOKEN });
   expect(other.status === 404, `a product must not read another product's link by its account id, got ${other.status}`);
 });
