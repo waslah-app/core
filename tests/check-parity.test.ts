@@ -1014,6 +1014,7 @@ const CASES: readonly CheckCase[] = [
             {
               identity_link_id: randomUUID(),
               identity_id: identityId,
+              system: "wasla-core",
               channel_type: "telegram" as const,
               external_id: `tg-${randomUUID()}`,
               verified_at: NOW,
@@ -1021,6 +1022,31 @@ const CASES: readonly CheckCase[] = [
               erasure_requested_at: null,
             },
             { channel_type: "carrier_pigeon" },
+          ),
+          NO_SCOPE,
+        ),
+      );
+    },
+  },
+  {
+    constraint: "identity_link_system_check",
+    what: "a channel link in a resolution scope that is neither CORE nor a product (ADR 0038)",
+    async probe(store) {
+      const { identityId } = await seedPrincipal(store);
+      return refuse(() =>
+        store.identity.insertLink(
+          broken(
+            {
+              identity_link_id: randomUUID(),
+              identity_id: identityId,
+              system: "wasla-core",
+              channel_type: "telegram" as const,
+              external_id: `tg-${randomUUID()}`,
+              verified_at: NOW,
+              created_at: NOW,
+              erasure_requested_at: null,
+            },
+            { system: "wasla-elsewhere" },
           ),
           NO_SCOPE,
         ),

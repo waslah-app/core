@@ -156,6 +156,7 @@ export const VOCABULARIES = {
   identity_status: ["active", "suspended", "merged"],
   organization_status: ["active", "suspended"],
   channel_type: ["telegram", "phone", "email", "web", "partner_api"],
+  identity_link_system: ["wasla-core", "wasla-market", "wasla-move", "wasla-trust"],
   notification_channel: ["telegram", "email", "phone"],
   notification_status: ["pending", "processing", "accepted", "delivered", "failed"],
   outbox_status: ["pending", "published", "dead"],
@@ -357,6 +358,7 @@ export const ROW_RULES = {
   ],
   identity_link: [
     vocabulary("channel_type", VOCABULARIES.channel_type, "identity_link_channel_type_check"),
+    vocabulary("system", VOCABULARIES.identity_link_system, "identity_link_system_check"),
   ],
   // Migration 0026 (ADR 0027). `account_link_unlinked_presence` couples the
   // status to its timestamp, so an "unlinked" link always says when.

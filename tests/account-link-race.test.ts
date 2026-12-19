@@ -445,7 +445,7 @@ describe.skipIf(!url)("account-link races, stepped (postgres)", () => {
     }
   });
 
-  it("two products linking the same verified channel at once: both 201, one identity, nothing merged", async () => {
+  it("two products linking the same verified channel at once: both 201, two identities, nothing shared (D-01)", async () => {
     for (let i = 0; i < ITERATIONS; i += 1) {
       const tg = `tg-both-${i}`;
       stepper.trace = [];
@@ -458,8 +458,9 @@ describe.skipIf(!url)("account-link races, stepped (postgres)", () => {
       const { a, b } = run;
       expectSerialisedByLock(run, stepper.render());
       expect([a.status, b.status], stepper.render()).toEqual([201, 201]);
-      expect(field(a, "identity_id")).toBe(field(b, "identity_id"));
-      expect(await count("select count(*)::int as n from identity_link where external_id = $1", [tg])).toBe(1);
+      // Owner decision D-01 / ADR 0038: each product resolves the channel in its own scope.
+      expect(field(a, "identity_id")).not.toBe(field(b, "identity_id"));
+      expect(await count("select count(*)::int as n from identity_link where external_id = $1", [tg])).toBe(2);
       expect(await count("select count(*)::int as n from account_link_review_case")).toBe(0);
       expect(await heldAdvisoryLocks()).toBe(0);
     }
@@ -507,6 +508,8 @@ describe.skipIf(!url)("account-link races, stepped (postgres)", () => {
     // unique index `account_link_identity_active_key` does, and the loser's
     // bounded RACE_KEYS retry re-reads under its own locks. B is parked at its
     // write, after it has decided "this person has no market account yet".
+    // ADR 0038: both channels must sit in Market's own scope for Market to
+    // resolve them; another product's link would not be followed.
     const first = await move("seed", "drv-two", "tg-two");
     expect(first.status).toBe(201);
     const identityId = field(first, "identity_id")!;
@@ -515,6 +518,20 @@ describe.skipIf(!url)("account-link races, stepped (postgres)", () => {
         {
           identity_link_id: crypto.randomUUID(),
           identity_id: identityId,
+          system: "wasla-market",
+          channel_type: "telegram",
+          external_id: "tg-two",
+          verified_at: VERIFIED,
+          created_at: START.toISOString(),
+          erasure_requested_at: null,
+        },
+        scope,
+      );
+      await store.identity.insertLink(
+        {
+          identity_link_id: crypto.randomUUID(),
+          identity_id: identityId,
+          system: "wasla-market",
           channel_type: "phone",
           external_id: "+966500000002",
           verified_at: VERIFIED,
@@ -695,7 +712,7 @@ describe("account-link races, stepped (memory)", () => {
       expect(JSON.stringify(loser.body)).toContain(field(winner, "account_link_id")!);
       expect(await reviewCases()).toBe(i + 1);
       const loserChannel = loser === run.a ? `tg-a-${i}` : `tg-b-${i}`;
-      expect(await store.identity.findLink("telegram", loserChannel)).toBeUndefined();
+      expect(await store.identity.findLinksForChannel("telegram", loserChannel)).toEqual([]);
     }
   });
 
@@ -716,7 +733,7 @@ describe("account-link races, stepped (memory)", () => {
     }
   });
 
-  it("two products on one channel: both 201 on one identity, no review case", async () => {
+  it("two products on one channel: both 201 on two identities, no review case (D-01)", async () => {
     for (let i = 0; i < ITERATIONS; i += 1) {
       stepper.trace = [];
       const run = await stepped(
@@ -728,7 +745,7 @@ describe("account-link races, stepped (memory)", () => {
       );
       expectSerialisedByLock(run, stepper.render());
       expect([run.a.status, run.b.status], stepper.render()).toEqual([201, 201]);
-      expect(field(run.a, "identity_id")).toBe(field(run.b, "identity_id"));
+      expect(field(run.a, "identity_id")).not.toBe(field(run.b, "identity_id"));
       expect(await reviewCases()).toBe(0);
     }
   });
@@ -756,7 +773,7 @@ describe("account-link races, stepped (memory)", () => {
     const b = await market("B", "m-fail", "tg-fail");
     expect(b.status).toBe(500);
     expect(await linked("wasla-market", "m-fail")).toBeUndefined();
-    expect(await store.identity.findLink("telegram", "tg-fail")).toBeUndefined();
+    expect(await store.identity.findLinksForChannel("telegram", "tg-fail")).toEqual([]);
     const again = await market("A", "m-fail", "tg-fail");
     expect(again.status).toBe(201);
   });

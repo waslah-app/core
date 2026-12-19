@@ -1,5 +1,5 @@
 import type { TransactionScope } from "../../platform/persistence/transaction.js";
-import type { AccountLink, AccountSystem, ChannelType, Identity, IdentityLink, Membership, Principal, Session } from "./domain.js";
+import type { AccountLink, AccountSystem, ChannelType, Identity, IdentityLink, IdentityLinkSystem, Membership, Principal, Session } from "./domain.js";
 import type { AccountLinkReviewCase, ReviewStatus } from "./account-link-review.js";
 import type { IdentityPublicHandle } from "./public-handle.js";
 
@@ -10,7 +10,15 @@ export interface IdentityRepository {
   listIdentities(): Promise<Identity[]>;
 
   insertLink(link: IdentityLink, scope: TransactionScope): Promise<void>;
-  findLink(channelType: ChannelType, externalId: string, scope?: TransactionScope): Promise<IdentityLink | undefined>;
+  /** The channel link of one resolution scope (ADR 0038); a channel never resolves across scopes. */
+  findLink(
+    system: IdentityLinkSystem,
+    channelType: ChannelType,
+    externalId: string,
+    scope?: TransactionScope,
+  ): Promise<IdentityLink | undefined>;
+  /** Every scope's link for one channel value — erasure only, which must see them all. */
+  findLinksForChannel(channelType: ChannelType, externalId: string, scope?: TransactionScope): Promise<IdentityLink[]>;
   listLinksForIdentity(identityId: string, scope?: TransactionScope): Promise<IdentityLink[]>;
 
   // Account links (migration 0026, ADR 0027). Only active rows are unique.
@@ -35,7 +43,7 @@ export interface IdentityRepository {
     system: AccountSystem,
     scope?: TransactionScope,
   ): Promise<AccountLink | undefined>;
-  listAccountLinksForIdentity(identityId: string): Promise<AccountLink[]>;
+  listAccountLinksForIdentity(identityId: string, scope?: TransactionScope): Promise<AccountLink[]>;
 
   // Erasure of a product account's contact basis (migration 0034, ADR 0035).
   /** Every link, active or not, a product ever held for one of its accounts. */

@@ -47,7 +47,7 @@
 ## ٣.١ الطريقُ الثاني: `POST /v1/identities` (2026-12-16)
 
 - **قِيسَ:** S18 في Market (ثمانيةُ اتّصالٍ أوّلٍ متزامنٍ لحسابِ قناةٍ واحد) أجابَ الخاسرينَ بـ500 لانتهاكِ
-  `identity_link_channel_type_external_id_key`، ففتحَ عميلُ Market قاطعَ الدائرة.
+  `identity_link_system_channel_key` (was `identity_link_channel_type_external_id_key` before ADR 0038)، ففتحَ عميلُ Market قاطعَ الدائرة.
 - **الإصلاحُ المعتمَد:** Core #151 (`de51944`): `registerIdentity` يأخذُ المفتاحَ الاستشاريَّ `channel:<type>:<external_id>`
   ويُعيدُ قراءةَ الرابطِ داخلَ المعاملة؛ التفاصيلُ وافتراضُ READ COMMITTED في `ACCOUNT-LINK-CONCURRENCY.md` §7.
   أُغلِقَ Core #141 (آليّةُ «التقاطِ المفتاحِ الفريدِ ثمّ القراءة») بوصفِه مستبدَلًا، ونُقِلَ منه اختبارُه فقط.

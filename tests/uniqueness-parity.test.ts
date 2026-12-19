@@ -267,8 +267,8 @@ const CASES: readonly ParityCase[] = [
     },
   },
   {
-    rule: "identity_link_channel_type_external_id_key",
-    what: "one channel account pointing at two identities",
+    rule: "identity_link_system_channel_key",
+    what: "one channel account pointing at two identities in one resolution scope (ADR 0038)",
     refusal: "error",
     async probe(store) {
       const first = randomUUID();
@@ -279,6 +279,7 @@ const CASES: readonly ParityCase[] = [
         {
           identity_link_id: randomUUID(),
           identity_id: first,
+          system: "wasla-core",
           channel_type: "telegram",
           external_id: "tg-1",
           verified_at: NOW,
@@ -292,6 +293,7 @@ const CASES: readonly ParityCase[] = [
           {
             identity_link_id: randomUUID(),
             identity_id: second,
+            system: "wasla-core",
             channel_type: "telegram",
             external_id: "tg-1",
             verified_at: NOW,

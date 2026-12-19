@@ -362,7 +362,7 @@ for (const backend of backends) {
       const links = await store.identity.listAccountLinksForIdentity(identityId);
       expect(links.map((l) => `${l.system}:${l.account_id}`)).toEqual(["wasla-market:mkt-user-1"]);
       // The refused channel was never linked: a case does not create identity or link.
-      expect(await store.identity.findLink("telegram", "tg-1002")).toBeUndefined();
+      expect(await store.identity.findLinksForChannel("telegram", "tg-1002")).toEqual([]);
     });
 
     it("appends one audit entry per action, and never rewrites an earlier one", async () => {

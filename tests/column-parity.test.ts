@@ -167,7 +167,9 @@ describe("column parity: the declaration", () => {
     // invitation created before the person answered it.
     // 56 since 0036: `membership.version` defaults to 1 (B-42) — the version of
     // every membership granted before versioning existed.
-    expect(defaultedColumns().length).toBe(56);
+    // 57 since 0038 (ADR 0038): `identity_link.system` defaults to 'wasla-core',
+    // the scope of every channel link written before scopes existed.
+    expect(defaultedColumns().length).toBe(57);
     expect(defaultedColumns()).toContain("outbox.created_at");
   });
 });
@@ -313,7 +315,8 @@ describe.skipIf(!url)("column parity against the live schema", () => {
     // 10 on `finance_provider_event`. Both together: 443. 444 since 0034
     // (erasure, ADR 0035, review on #153): `identity_link.erasure_requested_at`.
     // 447 since 0036 (B-42): `membership.version`, `expires_at`, `revoked_at`.
-    expect(columns.length, "no columns read: the gate would pass vacuously").toBe(447);
+    // 448 since 0038 (owner decision D-01, ADR 0038): `identity_link.system`.
+    expect(columns.length, "no columns read: the gate would pass vacuously").toBe(448);
     const problems: string[] = [];
     for (const column of columns) {
       const shapes = COLUMN_SHAPES[column.table] ?? [];
@@ -416,7 +419,8 @@ describe.skipIf(!url)("column parity against the live schema", () => {
     // 322 since 0032: 11 not-null on `finance_document`, 6 on `finance_provider_event`.
     // Both together: 328. 329 since 0036 (B-42): `membership.version`; its
     // expiry and revocation are nullable because "never" is a real state.
-    expect(live).toBe(329);
+    // 330 since 0038 (ADR 0038): `identity_link.system`.
+    expect(live).toBe(330);
   });
 
   it("raises the same message the database raises for the same bad value", async () => {

@@ -9,6 +9,7 @@ import { withTransaction } from "../../platform/eventing/unit-of-work.js";
 import {
   ACCOUNT_LINK_BASES,
   ACCOUNT_SYSTEMS,
+  CORE_LINK_SYSTEM,
   type AccountLink,
   type AccountLinkBasis,
   type AccountSystem,
@@ -34,7 +35,7 @@ export const ERASED_PREFIX = "erased:";
 const RACE_KEYS = [
   "account_link_account_active_key",
   "account_link_identity_active_key",
-  "identity_link_channel_type_external_id_key",
+  "identity_link_system_channel_key",
   "principal_identity_id_key",
 ] as const;
 
@@ -217,7 +218,16 @@ export class AccountLinkService {
           `account:${system}:${valid.accountId}`,
           `channel:${valid.basis}:${valid.externalId}`,
         ]);
-        const channel = await this.repo.findLink(valid.basis, valid.externalId, scope);
+        // Owner decision D-01 / ADR 0038: a verified channel resolves a person
+        // only inside the calling product's own scope. Another product's link,
+        // or CORE's own registration, for the same phone, e-mail or Telegram id
+        // is never followed — a product gets its own identity instead.
+        // A link older than 0038 sits in CORE's scope; it is this product's
+        // only when this product already rests an account on that identity,
+        // so historical links keep working and nothing crosses products.
+        const channel =
+          (await this.repo.findLink(system, valid.basis, valid.externalId, scope)) ??
+          (await this.historicalOwnLink(system, valid.basis, valid.externalId, scope));
         let identity: Identity | undefined;
         if (channel) {
           identity = await this.repo.getIdentity(channel.identity_id, scope);
@@ -300,6 +310,7 @@ export class AccountLinkService {
           ? {
               identity_link_id: newId(),
               identity_id: subject.identity_id,
+              system,
               channel_type: valid.basis,
               external_id: valid.externalId,
               verified_at: valid.verifiedAt,
@@ -468,7 +479,16 @@ export class AccountLinkService {
         const candidates = new Map<string, { channel: ChannelType; externalId: string }>();
         for (const l of awaiting) candidates.set(`${l.channel_type}:${l.external_id}`, { channel: l.channel_type, externalId: l.external_id });
         await this.repo.lockAccountLinkKeys(scope, [...candidates.keys()].sort().map((key) => `channel:${key}`));
-        await this.settleChannelLinks(candidates, { uow, scope, actor, system, nowIso, correlationId, via: "release" });
+        await this.settleChannelLinks(candidates, {
+          uow,
+          scope,
+          actor,
+          system,
+          nowIso,
+          correlationId,
+          via: "release",
+          identities: new Set([link.identity_id]),
+        });
       }
       return ended;
     });
@@ -487,7 +507,32 @@ export class AccountLinkService {
    * resolves a person through it any more, so it holds no channel.
    * The reason names a product, never a value.
    */
+  /**
+   * A channel link from before migration 0038 (CORE's scope) that this product
+   * already relies on: some account link of this product, active or ended,
+   * points at its identity. Anything else would resolve across products.
+   */
+  private async historicalOwnLink(
+    system: AccountSystem,
+    basis: AccountLinkBasis,
+    externalId: string,
+    scope: TransactionScope,
+  ): Promise<IdentityLink | undefined> {
+    const shared = await this.repo.findLink(CORE_LINK_SYSTEM, basis, externalId, scope);
+    if (!shared) return undefined;
+    const own = (await this.repo.listAccountLinksForIdentity(shared.identity_id, scope)).filter((l) => l.system === system);
+    return own.length > 0 ? shared : undefined;
+  }
+
   private async retentionReason(link: IdentityLink, scope: TransactionScope): Promise<RetentionReason | null> {
+    if (link.system !== CORE_LINK_SYSTEM) {
+      // ADR 0038: a product-scoped link is held only by its own product.
+      const own = link.system;
+      const onOwnBasis = await this.repo.activeAccountLinkSystemsOnBasis(link.channel_type, link.external_id, scope);
+      if (onOwnBasis.includes(own)) return `active_link:${own}`;
+      if (await this.repo.findActiveAccountLinkForIdentity(link.identity_id, own, scope)) return `active_link:${own}`;
+      return null;
+    }
     const onBasis = await this.repo.activeAccountLinkSystemsOnBasis(link.channel_type, link.external_id, scope);
     if (onBasis.length > 0) return `active_link:${onBasis[0]!}`;
     for (const other of ACCOUNT_SYSTEMS) {
@@ -512,6 +557,8 @@ export class AccountLinkService {
       nowIso: string;
       correlationId: string;
       via: "erasure" | "release";
+      /** The identities the erased or unlinked account rested on (ADR 0038). */
+      identities: ReadonlySet<string>;
     },
   ): Promise<{ erased: ErasedIdentityLink[]; retained: RetainedIdentityLink[] }> {
     const erased: ErasedIdentityLink[] = [];
@@ -519,8 +566,17 @@ export class AccountLinkService {
     for (const key of [...candidates.keys()].sort()) {
       const { channel, externalId } = candidates.get(key)!;
       // Re-read under the channel lock: the link may have been erased by now.
-      const identityLink = await this.repo.findLink(channel, externalId, ctx.scope);
-      if (!identityLink) continue;
+      // ADR 0038: one value can have a link in several scopes. Settle only a
+      // link of an identity this account rested on, in this product's scope or
+      // CORE's historical one, and any link an earlier erasure already marked.
+      // Another product's link, or another identity's, is not found by value:
+      // that would be the cross-product matching D-01 forbids.
+      const scoped = (await this.repo.findLinksForChannel(channel, externalId, ctx.scope)).filter(
+        (l) =>
+          l.erasure_requested_at !== null ||
+          (ctx.identities.has(l.identity_id) && (l.system === ctx.system || l.system === CORE_LINK_SYSTEM)),
+      );
+      for (const identityLink of scoped) {
       const reason = await this.retentionReason(identityLink, ctx.scope);
       if (reason !== null) {
         if (await this.repo.requestIdentityLinkErasure(identityLink.identity_link_id, ctx.nowIso, ctx.scope)) {
@@ -542,7 +598,7 @@ export class AccountLinkService {
         }
         retained.push({ identity_link_id: identityLink.identity_link_id, channel_type: channel, reason });
         continue;
-      }
+        }
       await this.repo.eraseIdentityLink(identityLink, ctx.scope);
       ctx.uow.audit({
         actor_type: "service",
@@ -554,6 +610,7 @@ export class AccountLinkService {
         metadata: { system: ctx.system, channel_type: channel, identity_link_id: identityLink.identity_link_id, via: ctx.via },
       });
       erased.push({ identity_link_id: identityLink.identity_link_id, channel_type: channel });
+      }
     }
     return { erased, retained };
   }
@@ -696,7 +753,7 @@ export class AccountLinkService {
       for (const l of awaiting) candidates.set(`${l.channel_type}:${l.external_id}`, { channel: l.channel_type, externalId: l.external_id });
       const { erased: erasedIdentityLinks, retained: retainedIdentityLinks } = await this.settleChannelLinks(
         candidates,
-        { uow, scope, actor, system, nowIso, correlationId, via: "erasure" },
+        { uow, scope, actor, system, nowIso, correlationId, via: "erasure", identities: identityIds },
       );
       return {
         account_id: account,

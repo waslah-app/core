@@ -316,6 +316,8 @@ export const COLUMN_SHAPES: Readonly<Record<string, readonly ColumnShape[]>> = {
   identity_link: [
     { column: "identity_link_id", type: "uuid", notNull: true },
     { column: "identity_id", type: "uuid", notNull: true },
+    // Migration 0038 (owner decision D-01, ADR 0038): the channel's resolution scope.
+    { column: "system", type: "text", notNull: true, databaseDefault: "'wasla-core'::text" },
     { column: "channel_type", type: "text", notNull: true },
     { column: "external_id", type: "text", notNull: true },
     { column: "verified_at", type: "timestamptz", notNull: false },

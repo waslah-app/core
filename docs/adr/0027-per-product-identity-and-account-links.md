@@ -107,7 +107,7 @@ schema changes. Evidence, traces and the stability record:
 
 ## Note (2026-12-19) — same-channel resolution and §6.2 "no automatic linking between products" (open owner decision)
 
-**Status of this note:** proposed — names a conflict for the owner; changes no behaviour.
+**Status of this note:** resolved by owner decision D-01 (2026-12-19) — **per-product identity scoping**, implemented in [ADR 0038](0038-per-product-channel-scope.md). Decision 5 no longer joins products: a verified channel resolves only in the calling product's scope. The text below is kept as history.
 
 Owner decision §6.2 (2026-12-19, ADR 0037) says there is no automatic linking
 between products. The legacy bridge (`legacy_id`, `move.identity.linked`) is
