@@ -107,8 +107,9 @@ production throughput. A load test on business routes is step D-6 below.
   (`'wasla-core'`). PostgreSQL stores a constant default without rewriting the
   table, so existing rows are not rewritten. It then swaps
   `UNIQUE (channel_type, external_id)` for
-  `UNIQUE (system, channel_type, external_id)`. Building the new index holds a
-  short exclusive lock on `identity_link`, so writers wait while it runs; apply
+  `UNIQUE (system, channel_type, external_id)`. Building the new index holds an
+  `ACCESS EXCLUSIVE` lock on `identity_link` for the build (short at current
+  sizes), so readers and writers wait while it runs; apply
   it in a quiet window. The rollback (`0038_….down.sql`) refuses to run if one
   value already exists in two scopes, because restoring the old key would then
   fail or require merging identities. It has not been applied to any hosted
