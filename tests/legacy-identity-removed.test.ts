@@ -169,7 +169,7 @@ describe.each(backends)("the legacy-identity bridge is removed (%s)", (_name, ma
     const result = normalize(event, START.toISOString());
     expect(result.ok).toBe(false);
     await core.bus.publish(event);
-    expect(await store.identity.findLink("telegram", "812345678")).toBeUndefined();
+    expect(await store.identity.findLinksForChannel("telegram", "812345678")).toEqual([]);
     expect(await store.identity.listIdentities()).toEqual([]);
     const outbox = await store.outbox.all();
     expect(outbox.map((record) => record.event.event_type)).not.toContain("core.identity.linked");
@@ -220,8 +220,8 @@ describe.each(backends)("the legacy-identity bridge is removed (%s)", (_name, ma
  * failing, the change to cross-product resolution must be an owner decision,
  * not a side effect.
  */
-describe.each(backends)("same-channel resolution as it is today (%s) — open owner decision", (_name, make) => {
-  it("registerIdentity resolves the same (channel_type, external_id) to the same identity, whoever calls", async () => {
+describe.each(backends)("no automatic linking between products (%s) — owner decision D-01, ADR 0038", (_name, make) => {
+  it("registerIdentity resolves the same (channel_type, external_id) to the same identity inside CORE's own scope", async () => {
     const { core } = await make();
     const first = await register(core, { channel_type: "telegram", external_id: "720000001" });
     const second = await register(core, { channel_type: "telegram", external_id: "720000001", display_name: "Second caller" });
@@ -230,7 +230,7 @@ describe.each(backends)("same-channel resolution as it is today (%s) — open ow
     expect(idOf(second)).toBe(idOf(first));
   });
 
-  it("two products linking accounts on the same verified channel resolve to the same identity", async () => {
+  it("two products linking accounts on the same verified phone get two identities, not one", async () => {
     const { core } = await make();
     const market = await serviceToken(core, "wasla-market");
     const trust = await serviceToken(core, "wasla-trust");
@@ -239,17 +239,45 @@ describe.each(backends)("same-channel resolution as it is today (%s) — open ow
     expect(fromMarket.status).toBe(201);
     expect(fromTrust.status).toBe(201);
     expect((fromMarket.body as { identity_created: boolean }).identity_created).toBe(true);
-    expect((fromTrust.body as { identity_created: boolean }).identity_created).toBe(false);
-    expect(idOf(fromTrust)).toBe(idOf(fromMarket));
+    expect((fromTrust.body as { identity_created: boolean }).identity_created).toBe(true);
+    expect(idOf(fromTrust)).not.toBe(idOf(fromMarket));
   });
 
-  it("an account link on a channel registered directly joins the registered identity", async () => {
+  it("the same holds for e-mail and Telegram: each product resolves only its own links", async () => {
+    const { core } = await make();
+    const move = await serviceToken(core, "wasla-move");
+    const market = await serviceToken(core, "wasla-market");
+    for (const [channel, value] of [["email", "same@example.test"], ["telegram", "720000009"]] as const) {
+      const a = await link(core, move, `move-${channel}`, channel, value);
+      const b = await link(core, market, `market-${channel}`, channel, value);
+      expect([a.status, b.status]).toEqual([201, 201]);
+      expect(idOf(b)).not.toBe(idOf(a));
+    }
+  });
+
+  it("an account link on a channel CORE registered directly does not join the registered identity", async () => {
     const { core } = await make();
     const registered = await register(core, { channel_type: "telegram", external_id: "720000002" });
     const market = await serviceToken(core, "wasla-market");
     const linked = await link(core, market, "market-acc-2", "telegram", "720000002");
     expect(linked.status).toBe(201);
-    expect(idOf(linked)).toBe(idOf(registered));
+    expect(idOf(linked)).not.toBe(idOf(registered));
+    // …and registering again still answers CORE's own identity, never the product's.
+    const again = await register(core, { channel_type: "telegram", external_id: "720000002" });
+    expect(again.status).toBe(200);
+    expect(idOf(again)).toBe(idOf(registered));
+  });
+
+  it("inside one product the verified channel still resolves: a second account on it is refused, nothing merged", async () => {
+    const { core } = await make();
+    const market = await serviceToken(core, "wasla-market");
+    const first = await link(core, market, "market-acc-3", "phone", "+966500007777");
+    const again = await link(core, market, "market-acc-3", "phone", "+966500007777");
+    const other = await link(core, market, "market-acc-4", "phone", "+966500007777");
+    expect(first.status).toBe(201);
+    expect(again.status).toBe(200);
+    expect(idOf(again)).toBe(idOf(first));
+    expect(other.status).toBe(409);
   });
 
   it("does not resolve by display name: same name, different channel, different identity", async () => {

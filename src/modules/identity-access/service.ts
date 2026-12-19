@@ -11,6 +11,7 @@ import {
   type ChannelType,
   type Identity,
   type IdentityLink,
+  CORE_LINK_SYSTEM,
   type Membership,
   type Permission,
   type Principal,
@@ -180,7 +181,10 @@ export class IdentityService implements AuthorityReader {
     if (!input.external_id.trim()) throw invalid("external_id is required");
     if (!input.correlation_id.trim()) throw invalid("correlation_id is required");
 
-    const existingLink = await this.repo.findLink(input.channel_type, input.external_id);
+    // ADR 0038 (owner decision D-01): this route is anonymous, so it cannot know
+    // which product is asking; it resolves only inside CORE's own scope and
+    // never returns an identity a product created through an account link.
+    const existingLink = await this.repo.findLink(CORE_LINK_SYSTEM, input.channel_type, input.external_id);
     if (existingLink) return this.resolvedFromLink(existingLink.identity_id);
 
     const now = this.clock.now();
@@ -198,9 +202,10 @@ export class IdentityService implements AuthorityReader {
       created_at: now.toISOString(),
       service_name: input.service_name ?? null,
     };
-    const link = {
+    const link: IdentityLink = {
       identity_link_id: newId(),
       identity_id: identity.identity_id,
+      system: CORE_LINK_SYSTEM,
       channel_type: input.channel_type,
       external_id: input.external_id,
       verified_at: now.toISOString(),
@@ -229,7 +234,7 @@ export class IdentityService implements AuthorityReader {
     // herd tests in tests/account-link-race.test.ts are the alarm.
     const raced = await withTransaction(this.tx, async (uow, scope) => {
       await this.repo.lockAccountLinkKeys(scope, [`channel:${input.channel_type}:${input.external_id}`]);
-      const winner = await this.repo.findLink(input.channel_type, input.external_id, scope);
+      const winner = await this.repo.findLink(CORE_LINK_SYSTEM, input.channel_type, input.external_id, scope);
       if (winner) return winner.identity_id;
       uow.stage(async (scope) => {
         await this.repo.insertIdentity(identity, scope);

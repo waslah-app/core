@@ -161,18 +161,20 @@ for (const backend of backends) {
       expect(body(read)["identity_id"]).toBe(identityId);
     });
 
-    it("joins two products' accounts on the same verified channel to one CORE identity", async () => {
+    it("does not join two products' accounts on the same verified channel (owner decision D-01, ADR 0038)", async () => {
       const inMarket = await market.link(linkBody("mkt-user-1", "tg-2002"));
       const inMove = await move.link(linkBody("drv-9", "tg-2002"));
       expect(inMove.status).toBe(201);
-      expect(body(inMove)).toMatchObject({ system: "wasla-move", identity_created: false });
-      expect(body(inMove)["identity_id"]).toBe(body(inMarket)["identity_id"]);
-      // Each product still has its own account; nothing was merged into one.
-      const all = await store.identity.listAccountLinksForIdentity(body(inMarket)["identity_id"] as string);
-      expect(all.map((l) => `${l.system}:${l.account_id}`).sort()).toEqual([
-        "wasla-market:mkt-user-1",
-        "wasla-move:drv-9",
-      ]);
+      expect(body(inMove)).toMatchObject({ system: "wasla-move", identity_created: true });
+      expect(body(inMove)["identity_id"]).not.toBe(body(inMarket)["identity_id"]);
+      // Each product's identity carries only its own account.
+      const ofMarket = await store.identity.listAccountLinksForIdentity(body(inMarket)["identity_id"] as string);
+      const ofMove = await store.identity.listAccountLinksForIdentity(body(inMove)["identity_id"] as string);
+      expect(ofMarket.map((l) => `${l.system}:${l.account_id}`)).toEqual(["wasla-market:mkt-user-1"]);
+      expect(ofMove.map((l) => `${l.system}:${l.account_id}`)).toEqual(["wasla-move:drv-9"]);
+      // Two channel links for one value, one per scope; neither resolves the other.
+      const scopes = (await store.identity.findLinksForChannel("telegram", "tg-2002")).map((l) => l.system).sort();
+      expect(scopes).toEqual(["wasla-market", "wasla-move"]);
     });
 
     it("refuses to merge: a second account of the same person in the same product is a 409", async () => {
@@ -188,7 +190,7 @@ for (const backend of backends) {
       const other = await market.link(linkBody("mkt-user-1", "tg-4005"));
       expect(other.status).toBe(409);
       // The identity behind tg-4005 was never created: a refused link writes nothing.
-      expect(await store.identity.findLink("telegram", "tg-4005")).toBeUndefined();
+      expect(await store.identity.findLinksForChannel("telegram", "tg-4005")).toEqual([]);
     });
 
     it("never matches on similar data: a different channel or identifier is a different person", async () => {

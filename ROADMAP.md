@@ -5,6 +5,16 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-19 — No automatic linking between products (owner decision D-01, ADR 0038)
+
+- `identity_link.system` + `UNIQUE (system, channel_type, external_id)` (migration 0038). `POST /v1/identities`
+  resolves in `wasla-core`; `POST /v1/account-links` resolves only in the caller's scope. A historical
+  `wasla-core` link is followed only by a product that already rests on it.
+- Erasure settles only channel links of the erased account's own identities (own scope or `wasla-core`).
+- Owner decisions D-01..D-06 recorded in `docs/governance/OWNER_DECISIONS_2026-12-19.md`; ADR 0027 note resolved.
+- Locally (Postgres 18): the full suite passes apart from the 12 contract-registry cases that also fail
+  locally on the base, an environmental issue that is green in CI. Governance, contracts, test-partition and migrations (38) pass.
+
 ## 2026-12-19 — Consumer pins to the round-23 mains (F-07)
 
 - `node scripts/consumer-pins.mjs --set` moves all four pins to each consumer's main merge commit:

@@ -48,8 +48,17 @@ export type ChannelType = (typeof CHANNEL_TYPES)[number];
 export interface IdentityLink {
   identity_link_id: string;
   identity_id: string;
+  /**
+   * Whose resolution scope this channel link belongs to (owner decision D-01,
+   * ADR 0038): `wasla-core` for an identity CORE registered itself
+   * (`POST /v1/identities`, bootstrap credentials) and for every row older than
+   * migration 0038; a product's `system` for a link it made through
+   * `/v1/account-links`. A channel resolves a person only inside its own scope,
+   * so two products that verified the same phone never share an identity.
+   */
+  system: IdentityLinkSystem;
   channel_type: ChannelType;
-  /** Identifier as issued by the channel. Unique per (channel_type, external_id). */
+  /** Identifier as issued by the channel. Unique per (system, channel_type, external_id). */
   external_id: string;
   verified_at: string | null;
   created_at: string;
@@ -69,6 +78,11 @@ export interface IdentityLink {
  */
 export const ACCOUNT_SYSTEMS = ["wasla-market", "wasla-move", "wasla-trust"] as const;
 export type AccountSystem = (typeof ACCOUNT_SYSTEMS)[number];
+
+/** CORE's own scope for channel links (ADR 0038); never an account-link system. */
+export const CORE_LINK_SYSTEM = "wasla-core" as const;
+export const IDENTITY_LINK_SYSTEMS = [CORE_LINK_SYSTEM, ...ACCOUNT_SYSTEMS] as const;
+export type IdentityLinkSystem = (typeof IDENTITY_LINK_SYSTEMS)[number];
 
 /**
  * The channels a link may rest on: ones a product can actually verify (signed

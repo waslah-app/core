@@ -226,6 +226,7 @@ async function populate(store: Persistence): Promise<Population> {
       {
         identity_link_id: links[index] as string,
         identity_id: identities[0] as string,
+        system: "wasla-core",
         channel_type: "telegram",
         external_id: `parity-${index}`,
         verified_at: null,

@@ -22,6 +22,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createCoreApp, type CoreApp } from "../src/app.js";
 import { FixedClock } from "../src/platform/clock.js";
 import { memoryPersistence, postgresPersistence, type Persistence } from "../src/platform/persistence/backends.js";
+import type { AccountSystem } from "../src/modules/identity-access/domain.js";
 
 const url = process.env.DATABASE_URL;
 const START = new Date("2026-12-16T09:00:00.000Z");
@@ -72,6 +73,43 @@ interface World {
   find(raw: string): Promise<string[]>;
   /** How many audit entries exist. */
   audits(): Promise<number>;
+}
+
+/**
+ * A person shared by two products the way it was before migration 0038: one
+ * channel link in CORE's scope, and both products' account links resting on
+ * its identity. ADR 0038 forbids creating this now; it exists only as history,
+ * and erasure must still settle it correctly.
+ */
+async function historicalShared(w: World, channel: "phone" | "telegram", value: string, accounts: Array<[AccountSystem, string]>) {
+  const registered = await w.core.router.handle({
+    method: "POST",
+    url: "/v1/identities",
+    body: { channel_type: channel, external_id: value },
+    headers: {},
+  });
+  expect(registered.status).toBe(201);
+  const identityId = (registered.body as { identity_id: string }).identity_id;
+  await w.store.boundary.run(async (scope) => {
+    for (const [system, account] of accounts) {
+      await w.store.identity.insertAccountLink(
+        {
+          account_link_id: crypto.randomUUID(),
+          identity_id: identityId,
+          system,
+          account_id: account,
+          basis_channel_type: channel,
+          basis_external_id: value,
+          basis_verified_at: VERIFIED,
+          status: "active",
+          linked_at: START.toISOString(),
+          unlinked_at: null,
+        },
+        scope,
+      );
+    }
+  });
+  return identityId;
 }
 
 const backends: Array<[string, () => Promise<World>]> = [
@@ -250,7 +288,7 @@ describe.each(backends)("erasing a product account's contact basis (%s)", (_name
     expect(await find(PHONE)).toEqual([]);
   });
 
-  it("erases a Telegram channel registered directly once no live link rests on it — no legacy key retains it (§6.2)", async () => {
+  it("erases a product's own Telegram channel and leaves CORE's separate registration alone (§6.2, ADR 0038)", async () => {
     const { core, find } = await make();
     const market = product(core, await serviceToken(core, "wasla-market"));
     const TG = "700004321";
@@ -263,27 +301,25 @@ describe.each(backends)("erasing a product account's contact basis (%s)", (_name
     expect(registered.status).toBe(201);
     const linked = await market.link("market-acc-1", "telegram", TG);
     expect(linked.status).toBe(201);
-    expect((linked.body as { identity_id: string }).identity_id).toBe((registered.body as { identity_id: string }).identity_id);
+    // ADR 0038 (D-01): Market's link is its own identity, not the one CORE registered.
+    expect((linked.body as { identity_id: string }).identity_id).not.toBe((registered.body as { identity_id: string }).identity_id);
     const erased = await market.erase("market-acc-1");
     expect(erased.body).toMatchObject({ link_ended: true, erased_account_links: 1, erasure_complete: true, retained_identity_links: [] });
-    if (_name === "postgres") expect(await find(TG)).toEqual([]);
+    // Market's channel link is erased; CORE's own registration is another identity and is not found by value.
+    if (_name === "postgres") expect(await find(TG)).toEqual(["identity_link.external_id"]);
   });
 
   it("a historical legacy_id stays as history but no longer keeps a channel from erasure (§6.2)", async () => {
     if (_name !== "postgres") return;
-    const { core, find } = await make();
+    const w = await make();
+    const { core, find } = w;
     const market = product(core, await serviceToken(core, "wasla-market"));
     const TG = "700004322";
-    const registered = await core.router.handle({
-      method: "POST",
-      url: "/v1/identities",
-      body: { channel_type: "telegram", external_id: TG },
-      headers: {},
-    });
-    const identityId = (registered.body as { identity_id: string }).identity_id;
+    const identityId = await historicalShared(w, "telegram", TG, [["wasla-market", "market-acc-1"]]);
     // A row written before the decision: MOVE's key on the identity.
     await pool!.query(`update identity set source_system = 'wasla-move', legacy_id = 'move-user-history' where identity_id = $1`, [identityId]);
-    expect((await market.link("market-acc-1", "telegram", TG)).status).toBe(201);
+    // Historical link in CORE's scope that Market already rests on: still Market's (ADR 0038).
+    expect((await market.link("market-acc-1", "telegram", TG)).status).toBe(200);
     const erased = await market.erase("market-acc-1");
     expect(erased.body).toMatchObject({ erasure_complete: true, retained_identity_links: [] });
     expect(await find(TG)).toEqual([]);
@@ -329,11 +365,12 @@ describe.each(backends)("erasing a product account's contact basis (%s)", (_name
   };
 
   it("says whether the erasure is complete, and why each retained channel is kept, without its value", async () => {
-    const { core } = await make();
+    const w = await make();
+    const { core } = w;
     const trust = product(core, await serviceToken(core, "wasla-trust"));
     const market = product(core, await serviceToken(core, "wasla-market"));
-    expect((await trust.link("trust-acc-1", "phone", PHONE)).status).toBe(201);
-    expect((await market.link("market-acc-1", "phone", PHONE)).status).toBe(201);
+    // A shared channel can only be history now (ADR 0038): built as before 0038.
+    await historicalShared(w, "phone", PHONE, [["wasla-trust", "trust-acc-1"], ["wasla-market", "market-acc-1"]]);
     const partial = await trust.erase("trust-acc-1");
     expect(partial.status, JSON.stringify(partial.body)).toBe(200);
     expect(partial.body).toMatchObject({ erasure_complete: false, erased_identity_links: [] });
@@ -356,8 +393,8 @@ describe.each(backends)("erasing a product account's contact basis (%s)", (_name
     const { core, audits } = world;
     const trust = product(core, await serviceToken(core, "wasla-trust"));
     const market = product(core, await serviceToken(core, "wasla-market"));
-    expect((await trust.link("trust-acc-1", "phone", PHONE)).status).toBe(201);
-    expect((await market.link("market-acc-1", "phone", PHONE)).status).toBe(201);
+    // A shared channel can only be history now (ADR 0038): built as before 0038.
+    await historicalShared(world, "phone", PHONE, [["wasla-trust", "trust-acc-1"], ["wasla-market", "market-acc-1"]]);
     const first = await trust.erase("trust-acc-1");
     expect(first.body).toMatchObject({ erasure_complete: false });
     // A repeat while it is still held changes nothing and audits nothing.
@@ -424,15 +461,14 @@ describe.each(backends)("erasing a product account's contact basis (%s)", (_name
     expect(retried.body).toMatchObject({ erased_review_cases: 1 });
   });
 
-  it("two products erasing one shared channel at once both succeed, and the channel ends erased", async () => {
+  it("two products erasing one historical shared channel at once both succeed, and the channel ends erased", async () => {
     for (let round = 0; round < 5; round += 1) {
       const world = await make();
       const { core } = world;
       const trust = product(core, await serviceToken(core, "wasla-trust"));
       const market = product(core, await serviceToken(core, "wasla-market"));
       const phone = `+96650000${round}321`;
-      expect((await trust.link("trust-acc-1", "phone", phone)).status).toBe(201);
-      expect((await market.link("market-acc-1", "phone", phone)).status).toBe(201);
+      await historicalShared(world, "phone", phone, [["wasla-trust", "trust-acc-1"], ["wasla-market", "market-acc-1"]]);
       const answers = await Promise.all([trust.erase("trust-acc-1"), market.erase("market-acc-1")]);
       expect(answers.map((a) => a.status), JSON.stringify(answers.map((a) => a.body))).toEqual([200, 200]);
       const erasedTotal = answers.reduce((n, a) => n + (a.body as { erased_identity_links: unknown[] }).erased_identity_links.length, 0);

@@ -6,6 +6,7 @@ import type {
   ChannelType,
   Identity,
   IdentityLink,
+  IdentityLinkSystem,
   IdentityStatus,
   Membership,
   Principal,
@@ -29,6 +30,7 @@ interface IdentityRow {
 interface LinkRow {
   identity_link_id: string;
   identity_id: string;
+  system: IdentityLinkSystem;
   channel_type: ChannelType;
   external_id: string;
   verified_at: Date | null;
@@ -92,6 +94,7 @@ const toIdentity = (row: IdentityRow): Identity => ({
 const toLink = (row: LinkRow): IdentityLink => ({
   identity_link_id: row.identity_link_id,
   identity_id: row.identity_id,
+  system: row.system,
   channel_type: row.channel_type,
   external_id: row.external_id,
   verified_at: iso(row.verified_at),
@@ -162,7 +165,7 @@ function toAccountLink(row: AccountLinkRow): AccountLink {
   };
 }
 
-const LINK_COLUMNS = `identity_link_id, identity_id, channel_type, external_id, verified_at, created_at, erasure_requested_at`;
+const LINK_COLUMNS = `identity_link_id, identity_id, system, channel_type, external_id, verified_at, created_at, erasure_requested_at`;
 const SESSION_COLUMNS = `session_id, principal_id, token_hash, channel_type, issued_at, expires_at, revoked_at`;
 const PUBLIC_HANDLE_COLUMNS = `identity_id, wasla_code, qr_token_version, qr_rotated_at, created_at`;
 const MEMBERSHIP_COLUMNS = `membership_id, principal_id, organization_id, roles, created_at,
@@ -284,10 +287,11 @@ export class PgIdentityRepository implements IdentityRepository {
 
   async insertLink(link: IdentityLink, scope: TransactionScope = NO_SCOPE): Promise<void> {
     await runner(this.pool, scope).query(
-      `insert into identity_link (${LINK_COLUMNS}) values ($1,$2,$3,$4,$5,$6,$7)`,
+      `insert into identity_link (${LINK_COLUMNS}) values ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
         link.identity_link_id,
         link.identity_id,
+        link.system,
         link.channel_type,
         link.external_id,
         link.verified_at,
@@ -298,16 +302,30 @@ export class PgIdentityRepository implements IdentityRepository {
   }
 
   async findLink(
+    system: IdentityLinkSystem,
     channelType: ChannelType,
     externalId: string,
     scope: TransactionScope = NO_SCOPE,
   ): Promise<IdentityLink | undefined> {
     const result = await runner(this.pool, scope).query<LinkRow>(
-      `select ${LINK_COLUMNS} from identity_link where channel_type = $1 and external_id = $2`,
-      [channelType, externalId],
+      `select ${LINK_COLUMNS} from identity_link where system = $1 and channel_type = $2 and external_id = $3`,
+      [system, channelType, externalId],
     );
     const row = result.rows[0];
     return row ? toLink(row) : undefined;
+  }
+
+  async findLinksForChannel(
+    channelType: ChannelType,
+    externalId: string,
+    scope: TransactionScope = NO_SCOPE,
+  ): Promise<IdentityLink[]> {
+    const result = await runner(this.pool, scope).query<LinkRow>(
+      `select ${LINK_COLUMNS} from identity_link where channel_type = $1 and external_id = $2
+       order by created_at, identity_link_id`,
+      [channelType, externalId],
+    );
+    return result.rows.map(toLink);
   }
 
   async listLinksForIdentity(identityId: string, scope: TransactionScope = NO_SCOPE): Promise<IdentityLink[]> {
@@ -407,8 +425,8 @@ export class PgIdentityRepository implements IdentityRepository {
     return row ? toAccountLink(row) : undefined;
   }
 
-  async listAccountLinksForIdentity(identityId: string): Promise<AccountLink[]> {
-    const result = await this.pool.query<AccountLinkRow>(
+  async listAccountLinksForIdentity(identityId: string, scope: TransactionScope = NO_SCOPE): Promise<AccountLink[]> {
+    const result = await runner(this.pool, scope).query<AccountLinkRow>(
       `select ${ACCOUNT_LINK_COLUMNS} from account_link
        where identity_id = $1 order by linked_at, account_link_id`,
       [identityId],

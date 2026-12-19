@@ -456,6 +456,7 @@ const CASES: readonly KeyCase[] = [
           {
             identity_link_id: absent(),
             identity_id: absent(),
+            system: "wasla-core",
             channel_type: "web",
             external_id: `parity-${randomUUID()}`,
             verified_at: null,

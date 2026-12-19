@@ -103,6 +103,7 @@ function identityLink(identityId: string, externalId = randomUUID()) {
   return {
     identity_link_id: randomUUID(),
     identity_id: identityId,
+    system: "wasla-core" as const,
     channel_type: "telegram" as const,
     external_id: externalId,
     verified_at: null,
@@ -237,6 +238,7 @@ describe.each(harnesses)("%s adapters", (_name, harness) => {
       const link = {
         identity_link_id: randomUUID(),
         identity_id: person.identity_id,
+        system: "wasla-core" as const,
         channel_type: "telegram" as const,
         external_id: "tg-1",
         verified_at: null,
@@ -244,8 +246,8 @@ describe.each(harnesses)("%s adapters", (_name, harness) => {
         erasure_requested_at: null,
       };
       await backend.identity.insertLink(link, NO_SCOPE);
-      expect(await backend.identity.findLink("telegram", "tg-1")).toEqual(link);
-      expect(await backend.identity.findLink("telegram", "absent")).toBeUndefined();
+      expect(await backend.identity.findLink("wasla-core", "telegram", "tg-1")).toEqual(link);
+      expect(await backend.identity.findLinksForChannel("telegram", "absent")).toEqual([]);
       expect(await backend.identity.listLinksForIdentity(person.identity_id)).toEqual([link]);
 
       const principal = {
@@ -782,7 +784,7 @@ describe.each(harnesses)("%s adapters", (_name, harness) => {
 
       expect(await backend.organization.get(org.organization_id)).toBeUndefined();
       expect(await backend.identity.getIdentity(person.identity_id)).toBeUndefined();
-      expect(await backend.identity.findLink("telegram", link.external_id)).toBeUndefined();
+      expect(await backend.identity.findLinksForChannel("telegram", link.external_id)).toEqual([]);
       expect(await backend.outbox.all()).toHaveLength(0);
     });
 

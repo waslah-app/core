@@ -59,7 +59,7 @@ Why the existing guard missed it: the bounded retry on `RACE_KEYS` only fires on
 unique-key violation. On this path B never reaches a write, so no key fires.
 Isolation level, constraints and indexes were inspected and are correct
 (`account_link_account_active_key`, `account_link_identity_active_key`,
-`identity_link_channel_type_external_id_key`, `principal_identity_id_key`); the
+`identity_link_system_channel_key` (was `identity_link_channel_type_external_id_key` before ADR 0038), `principal_identity_id_key`); the
 defect was the decision being made across snapshots, not a missing constraint.
 
 ## 4. The fix, and why at this layer
@@ -217,7 +217,7 @@ once the 120/min write budget ran out). Each 500 opens Market's breaker by one s
 **Root cause.** `IdentityService.registerIdentity` read the link with `findLink` outside any
 transaction, then inserted identity, principal and link in a transaction that took no lock. Every caller
 that read "no link" before the winner committed inserted too, and lost on
-`UNIQUE (channel_type, external_id)` (`identity_link_channel_type_external_id_key`). Nothing caught that
+`UNIQUE (channel_type, external_id)` (`identity_link_system_channel_key` (was `identity_link_channel_type_external_id_key` before ADR 0038)). Nothing caught that
 error on this path, so it reached the router as `500 internal`.
 
 **Fix.** The fast-path read is unchanged. The write transaction first takes

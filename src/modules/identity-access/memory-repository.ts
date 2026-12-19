@@ -12,6 +12,7 @@ import {
   type ChannelType,
   type Identity,
   type IdentityLink,
+  type IdentityLinkSystem,
   type Membership,
   type Principal,
   type Session,
@@ -100,15 +101,22 @@ export class InMemoryIdentityRepository implements IdentityRepository {
   }
 
   async insertLink(link: IdentityLink, _scope?: TransactionScope): Promise<void> {
-    if (this.channelLink(link.channel_type, link.external_id)) {
-      throw this.duplicate("identity_link_channel_type_external_id_key");
+    if (this.channelLink(link.system, link.channel_type, link.external_id)) {
+      throw this.duplicate("identity_link_system_channel_key");
     }
     if (this.links.has(link.identity_link_id)) throw this.duplicate("identity_link_pkey");
     journalMapWrite(_scope, this.links, link.identity_link_id);
     putRow("identity_link", this.links, link.identity_link_id, link);
   }
-  async findLink(channelType: ChannelType, externalId: string): Promise<IdentityLink | undefined> {
-    return this.channelLink(channelType, externalId);
+  async findLink(system: IdentityLinkSystem, channelType: ChannelType, externalId: string): Promise<IdentityLink | undefined> {
+    return this.channelLink(system, channelType, externalId);
+  }
+  async findLinksForChannel(channelType: ChannelType, externalId: string): Promise<IdentityLink[]> {
+    return orderedBy(
+      [...this.links.values()].filter((l) => l.channel_type === channelType && l.external_id === externalId),
+      (l) => l.created_at,
+      (l) => l.identity_link_id,
+    );
   }
   /**
    * Keyed by `identity_link_id`, as the table's primary key is, and searched
@@ -116,9 +124,9 @@ export class InMemoryIdentityRepository implements IdentityRepository {
    * built from the value would have to be removed and would hold the raw
    * contact until it was.
    */
-  private channelLink(channelType: ChannelType, externalId: string): IdentityLink | undefined {
+  private channelLink(system: IdentityLinkSystem, channelType: ChannelType, externalId: string): IdentityLink | undefined {
     for (const l of this.links.values()) {
-      if (l.channel_type === channelType && l.external_id === externalId) return l;
+      if (l.system === system && l.channel_type === channelType && l.external_id === externalId) return l;
     }
     return undefined;
   }
@@ -206,7 +214,7 @@ export class InMemoryIdentityRepository implements IdentityRepository {
       (l) => l.status === "active" && l.identity_id === identityId && l.system === system,
     );
   }
-  async listAccountLinksForIdentity(identityId: string): Promise<AccountLink[]> {
+  async listAccountLinksForIdentity(identityId: string, _scope?: TransactionScope): Promise<AccountLink[]> {
     return orderedBy(
       [...this.accountLinks.values()].filter((l) => l.identity_id === identityId),
       (l) => l.linked_at,
