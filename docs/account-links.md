@@ -33,9 +33,14 @@ POST /v1/account-links
   exact identifier the product verified (signed Telegram initData, an OTP). It is
   matched exactly; surrounding spaces are refused rather than trimmed.
 - `verified_at` cannot be more than five minutes ahead of CORE's clock.
-- If a CORE identity already has that verified channel, the account is linked to
-  it; otherwise CORE creates one (`source_system` = the product) and emits
-  `core.identity.verified`, in the same transaction.
+- The channel is resolved **only in the calling product's scope** (owner
+  decision D-01, ADR 0038: no automatic linking between products). If this
+  product already has an identity for that verified channel, the account is
+  linked to it. Otherwise CORE creates a new identity and emits
+  `core.identity.verified`, in the same transaction. The same phone verified by
+  another product is that product's own identity and never joins this one. A
+  `wasla-core` channel link from before ADR 0038 is followed only by a product
+  that already has an account link on it.
 - A repeat with the same facts answers `200` with the same link and writes
   nothing.
 
@@ -59,7 +64,9 @@ POST /v1/account-links/erase { "account_id": "WS-1042", "reason": "..." }
 - Every link row and review case of that account has its raw channel identifier
   replaced with `erased:<row id>`. The rows stay as history.
 - The identity's channel link is erased too, unless another product still has an
-  active link on it. One product never erases what another still relies on. (A
+  active link on it. Only links of the identities this account rested on are
+  considered (ADR 0038). Since 0038, another product can hold such a link only
+  through a historical shared `wasla-core` link. One product never erases what another still relies on. (A
   `legacy_id` no longer retains a channel: the legacy-identity bridge was removed
   on 2026-12-19, owner decision §6.2, ADR 0037.)
 - A repeat, or an account CORE never saw, answers `200` with zero counts.
