@@ -1474,7 +1474,9 @@
           "evidence": [
             "packages/core-client/src/client.ts"
           ],
-          "tests": [],
+          "tests": [
+            "packages/core-client/src/__tests__/client.test.ts"
+          ],
           "note": "Client method only (packages/core-client/src/client.ts). No Market production path calls it: the customer and driver bot edges wire issueSession/exchangeSession/revokeSession to ports that throw, and Market users (WS- ids) have no Core identity link. Re-mark implemented when a deployed Market path calls it, with a test."
         },
         {
@@ -1556,7 +1558,9 @@
             "packages/core-client/src/client.ts",
             "packages/core-client/src/session-verifier.ts"
           ],
-          "tests": [],
+          "tests": [
+            "packages/core-client/src/__tests__/client.test.ts"
+          ],
           "note": "Client method and packages/core-client/src/session-verifier.ts exist, but no Market service imports the verifier. Re-mark implemented when a deployed Market path calls it, with a test."
         }
       ]

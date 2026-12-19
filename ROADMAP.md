@@ -87,6 +87,14 @@ waiver path now subtracts changes a `retired` entry matches exactly, the rule C1
 "X3: …" in `tests/contract-registry-retired.test.ts`, which fails without the change). The expired Trust pin waiver is
 gone (CORE #180). Local cross-repo registry at these pins: 103 entries, 0 findings.
 
+**Round 30 (2026-12-20, pins on the consumers' merge commits):** `consumer-pins.mjs --set` moves Market
+`a5fed2aa` → `24a2fca5` (market#91 merge), Move Pro `54635f52` → `2cc591ac` (main after move-pro#95, contains
+move-pro#93 `83c6f4ad`), Trust `266d4e67` → `471fbfc0` (main after trust#114, contains trust#113 `b755fed1`), Tools
+`fb15fbee` → `8cc38443` (main). Each old pin is an ancestor of the new one, and each new pin is on its main
+(`git merge-base --is-ancestor`). Market main now tests `GET /v1/sessions/current` and `POST /v1/access/check` in
+`packages/core-client/src/__tests__/client.test.ts` (CLM-0801), so the registry declares that file as Market's test for
+both (X2). Local cross-repo registry at these pins: 103 entries, 0 findings.
+
 ## 2026-12-19 — Identity: every decision reads the current session and membership (B-42, owner decision)
 
 **Why (owner decision 2026-12-19):** every authorization must check the *current* session and the
