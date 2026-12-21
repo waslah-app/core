@@ -4,6 +4,26 @@ Resume document: another agent must be able to continue from here alone.
 Owner directive summary: `DIRECTIVE.md` held by the orchestrator (owner message
 2026-12-12). Labels: VERIFIED / PARTIALLY VERIFIED / NOT VERIFIED / BLOCKED / FAILED.
 
+
+## Status notice (2026-12-21) — this document is a historical snapshot
+
+Written 2026-12-12 at `main = d067d84`; Core `main` is now `4bfc534c59188fb428fb5c62b1b069f1b5579adb`
+(measured 2026-12-21). The owner decisions of 2026-12-19 (`docs/governance/OWNER_DECISIONS_2026-12-19.md`,
+ADR 0037, ADR 0038) **override** the plan below wherever they conflict:
+
+- Products are independent: Core owns contracts and events only. No shared databases, no automatic
+  identity linking between products (D-01, ADR 0038), no revival of the legacy identity bridge or of
+  `legacy_id` / `source_system` linking (ADR 0037).
+- Therefore **Wave 2 (account-link human review queue), Track G "Next" (real-Core fixture for
+  account-link consumers) and the "Commitments to other agents" about `review_case_id` are superseded
+  and must not be built.** The wave table and commitments are kept only as history.
+- Telegram is one integration channel, not the foundation of the system.
+- Render and the old Supabase project are out of plan; no production deploy or production write without
+  explicit owner approval.
+
+Not re-measured here (NOT VERIFIED): the state of Waves 1 and 3–8, and the test counts in the Baseline
+section. Read `ROADMAP.md` and `docs/governance/OWNER_DECISIONS_2026-12-19.md` for the current state.
+
 ## Baseline (measured 2026-12-12)
 
 - `main` = `d067d84`. No open PRs; 110 PRs in history.

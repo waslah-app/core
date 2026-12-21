@@ -5,6 +5,11 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-21 — Docs: `EXECUTION_STATE_2026-12.md` marked as a historical snapshot
+
+**Why:** the 2026-12-12 execution state still listed an account-link review queue (Wave 2) and `review_case_id` commitments that the owner decisions of 2026-12-19 (ADR 0037/0038: no automatic linking, no legacy identity bridge) supersede, and a stale `main`.
+**What:** a dated status notice at the top of `docs/EXECUTION_STATE_2026-12.md`; the history below it is untouched. Documentation only: no code, contract, schema or deployment change. States of Waves 1 and 3–8 were not re-measured (NOT VERIFIED).
+
 ## 2026-12-19 — No automatic linking between products (owner decision D-01, ADR 0038)
 
 - `identity_link.system` + `UNIQUE (system, channel_type, external_id)` (migration 0038). `POST /v1/identities`
