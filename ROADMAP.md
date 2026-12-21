@@ -9752,3 +9752,9 @@ in a change that touches no verifier file, and the next change moves the files t
   `X2 POST /v1/events: undeclared test reference in wasla-trust:tests/conformance/outbox-relay-resilience.test.ts`.
 - الإصلاح: الملفُّ أُعلِنَ في `tests` لطرفِ `wasla-trust` المستهلكِ لـ`POST /v1/events`، مع وصفِ ما يثبته. لا تغييرَ في العقدِ ولا في الشفرة.
 - التحقّق: `check-contract-registry.mjs --repos` ضدَّ رؤوسِ `main` الخمسة: 104 عقداً بلا مشكلة.
+
+## 2026-12-21 — Dependency: `typescript` 7.0.2 → 7.1.2 (Dependabot #182)
+
+**Why:** minor release of the compiler, development-only (`devDependencies`); no runtime dependency change.
+**What:** `package.json` and `package-lock.json` only. Recorded in `docs/governance/DEPENDENCY_LOG.md`. The earlier red checks were the PR description missing the `doc-gate` block and `check-roadmap` requiring this entry; they were not a TypeScript failure.
+**Proof:** locally on Node 26.15.1 `npx tsc --noEmit` passes with TypeScript 7.1.2; the required CI checks on #182 decide the merge.
