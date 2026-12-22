@@ -210,3 +210,10 @@ independent cross-check during the cycle.
 - **It does not replace `scripts/check-contracts.mjs`.** That script still scans
   for event-schema coverage; this gate now covers the structural half it could
   never see.
+
+
+## 2026-12-23 — A frozen route (ADR 0039, waslah-app/core#185)
+
+`POST /v1/trust/commands` is frozen by owner decision: every authenticated call answers `410` with `code: TRUST_MOVED` and `owner: wasla-trust`, and nothing is written.
+
+It documents no `2xx` at all. The case that requires a success status from every operation admits an operation with no documented `2xx` only when it answers `410`, and a new case pins the set of such operations to exactly `["POST /v1/trust/commands"]`, with the `TRUST_MOVED` body. A contract that drops every success from some other operation fails that case instead of passing as "frozen". The response scenario still drives the route (recording the `410`), and seeds the circle the read routes need through `TrustService`, since no route can create one any more.

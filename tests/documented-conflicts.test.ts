@@ -312,12 +312,6 @@ const DRIVERS: readonly Driver[] = [
     run: (context) => reuseKey(context, "POST /v1/organizations"),
   },
   {
-    label: "POST /v1/trust/commands",
-    mechanism: "key_reuse",
-    message: "this Idempotency-Key was already used with a different request",
-    run: (context) => reuseKey(context, "POST /v1/trust/commands"),
-  },
-  {
     label: "POST /v1/payment-authorizations",
     mechanism: "domain",
     message: "insufficient available balance",
@@ -650,11 +644,11 @@ describe("the documented conflict surface", () => {
     for (const driver of DRIVERS) {
       byMechanism.set(driver.mechanism, [...(byMechanism.get(driver.mechanism) ?? []), driver.label]);
     }
-    // Four keyed creates have no domain conflict of their own: countries and
-    // cities upsert on their natural key by a recorded decision, an
-    // organization has no uniqueness rule at all, and a trust command that
-    // creates a circle has no natural key — two circles with one name are two
-    // circles. Their documented `409` is the
+    // Three keyed creates have no domain conflict of their own: countries and
+    // cities upsert on their natural key by a recorded decision, and an
+    // organization has no uniqueness rule at all. (`POST /v1/trust/commands`
+    // left this list with ADR 0039: frozen, it reads no key and answers `410`,
+    // so its `409` is retired.) Their documented `409` is the
     // platform's refusal of a key reused with a different request. If a domain
     // conflict is ever added to one of them, this list shrinks and the driver
     // above it has to say what the new rule is.
@@ -662,9 +656,8 @@ describe("the documented conflict surface", () => {
       "POST /v1/geography/cities",
       "POST /v1/geography/countries",
       "POST /v1/organizations",
-      "POST /v1/trust/commands",
     ]);
-    expect(byMechanism.get("domain")?.length).toBe(DRIVERS.length - 4);
+    expect(byMechanism.get("domain")?.length).toBe(DRIVERS.length - 3);
   });
 
   it("keeps the clock-moving driver last, since it expires every session", () => {
@@ -715,7 +708,6 @@ describe("the documented conflict surface", () => {
       "POST /v1/geography/countries",
       "POST /v1/geography/service-areas",
       "POST /v1/organizations",
-      "POST /v1/trust/commands",
     ]);
   }, 120_000);
 

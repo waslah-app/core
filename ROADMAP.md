@@ -5,6 +5,34 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-23 — Legacy trust writes frozen: `POST /v1/trust/commands` answers `410 TRUST_MOVED` (ADR 0039, core#185)
+
+**Why:** owner directive 2026-12-23 §3. The trust network belongs to WASLA Trust (ADR 0028), but CORE's route still
+accepted every trust command, so CORE was still a second writer.
+
+**What:**
+- `src/modules/trust/http.ts`: the route stays registered, keeps `AUTHENTICATED` (`401` first), reads no body, calls
+  no service, and answers `410` `{code: TRUST_MOVED, owner: wasla-trust, decision: ADR 0039, retryable: false}`.
+  The retry declaration moves from `keyed` to `natural`.
+- Contract: the `410` response uses its own `TrustMoved` schema. Adding a code to `Error.code` was measured and
+  rejected: C1 flagged every published operation.
+  - The `200` and `409` responses and the `Idempotency-Key` parameter are removed.
+  - They are recorded in `registry.retired` under two new kinds, `response` and `parameter`
+    (`scripts/lib/contract-retire.mjs`; R2 skips them because the operation stays published).
+  - Move Pro's vendored copy is covered by a `vendored` waiver (`coreSha` `8e23534b`, expires 2027-01-15) until it
+    re-vendors from the merge commit.
+- Tests:
+  - `tests/trust.test.ts` adds two cases: the 410 for 8 bodies, with and without a key, with one identical shape and
+    no write; and 401 without a credential.
+  - The read cases now seed through `TrustService`.
+  - The response, refusal, error-vocabulary, conflict and retry gates admit the frozen answer only through
+    `tests/support/frozen.ts`.
+  - `tests/contract-registry-retired.test.ts` adds positive and negative cases for the new kinds.
+- Kept: read routes, trust tables and every row, `TrustService`, `parseTrustCommand`. No migration, no deletion.
+
+**Not done (NOT VERIFIED / later):** retiring the reads, moving or deleting history, the Trust-side import. These wait
+for an approved transition plan. Move Pro re-vendoring is a separate PR after merge. Nothing was deployed.
+
 ## 2026-12-22 — Consumer pins to the 2026-12-22 mains; Move Pro vendored waiver removed (F-07)
 
 - `node scripts/consumer-pins.mjs --update` moves all four pins to each consumer's main: market

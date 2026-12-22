@@ -121,3 +121,10 @@ repository as in previous cycles because they mutate the tree they run against.
 `npm run verify` green: 812 passed, 147 skipped across 61 files without a
 database, plus the skipped cluster pass. Test partition: 64 files, 63 in the suite
 pass and 1 in the cluster pass.
+
+
+## 2026-12-23 — A frozen route (ADR 0039, waslah-app/core#185)
+
+`POST /v1/trust/commands` is frozen by owner decision: every authenticated call answers `410` with `code: TRUST_MOVED` and `owner: wasla-trust`, and nothing is written.
+
+`TRUST_MOVED` is deliberately **not** in the `Error.code` vocabulary, which stays exactly the eight codes of `src/platform/errors.ts`. The gate records the frozen answer separately and asserts two things: every route in `tests/support/frozen.ts` produced it, and `TRUST_MOVED` never joins `ERROR_CODES`. Every other answer must still use a published code with the status its table gives it.

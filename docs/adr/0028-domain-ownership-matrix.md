@@ -92,6 +92,9 @@ interface · permission rule · lifecycle owner · data-transfer rule.
 - `docs/data-ownership.md` and `ECOSYSTEM_OWNERSHIP.md` are rewritten to point here.
 - Core's `src/modules/trust` and its tables stay (no destructive migration), are
   marked legacy, and get no new writers; the trust network moves to Trust.
+  **2026-12-23:** the last writer is closed — ADR 0039 freezes
+  `POST /v1/trust/commands` (`410 TRUST_MOVED`); the read routes and all rows stay
+  until a transition plan is approved.
 - Any future change that would give a second repository write access to a domain
   above needs a new ADR first.
 - Readiness of each row is tracked in `docs/EXECUTION_STATE_2026-12.md`; this ADR

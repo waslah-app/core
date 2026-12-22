@@ -57,6 +57,7 @@
  *
  * No database: the memory backend, so this runs in both CI jobs.
  */
+import { FROZEN_ROUTES, frozenAnswer } from "./support/frozen.js";
 import { describe, expect, it } from "vitest";
 import { createCoreApp } from "../src/app.js";
 import { FixedClock } from "../src/platform/clock.js";
@@ -123,9 +124,13 @@ interface Produced {
 }
 
 const produced: Produced[] = [];
+/** Answers of routes frozen by an owner decision; not `Error` codes (tests/support/frozen.ts). */
+const frozenProduced: Produced[] = [];
 const record = (label: string, status: number, body: unknown, how: string): void => {
   const code = (body as { code?: unknown } | undefined)?.code;
-  if (typeof code === "string") produced.push({ label, code, status, how });
+  if (typeof code !== "string") return;
+  if (frozenAnswer(label, status, body)) frozenProduced.push({ label, code, status, how });
+  else produced.push({ label, code, status, how });
 };
 
 // ── the refusals a uniform matrix reaches: 400, 401, 403, 404 ────────────────
@@ -228,6 +233,15 @@ describe("the published error vocabulary is the vocabulary CORE can speak", () =
     // And nothing outside the vocabulary came back.
     const stray = [...seen].filter((code) => !(ERROR_CODES as readonly string[]).includes(code));
     expect(stray).toEqual([]);
+  });
+
+  it("keeps the frozen routes' answer out of the Error vocabulary, and produces it", () => {
+    // ADR 0039: `TRUST_MOVED` is the frozen route's own body, not an `Error`
+    // code. Each frozen route must have produced it, and nothing else may.
+    expect([...new Set(frozenProduced.map((entry) => entry.label))].sort()).toEqual(
+      FROZEN_ROUTES.map((route) => route.label).sort(),
+    );
+    expect((ERROR_CODES as readonly string[]).includes("TRUST_MOVED")).toBe(false);
   });
 
   it("answers each code with the status its own table gives it", () => {

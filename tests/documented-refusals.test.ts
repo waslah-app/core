@@ -65,6 +65,7 @@
  *
  * No database: the memory backend, so this runs in both CI jobs.
  */
+import { FROZEN_ROUTES, frozenAnswer } from "./support/frozen.js";
 import { describe, expect, it } from "vitest";
 import { createCoreApp } from "../src/app.js";
 import { FixedClock } from "../src/platform/clock.js";
@@ -157,7 +158,9 @@ describe("a route documents every refusal it can produce", () => {
     // A guard against the whole gate passing because the matrix stopped
     // producing anything — the failure mode milestone 34's sweep had.
     expect(refusals.length).toBeGreaterThan(100);
-    expect(new Set(refusals.map((refusal) => refusal.status))).toEqual(new Set([400, 401, 403, 404]));
+    expect(new Set(refusals.map((refusal) => refusal.status))).toEqual(
+      new Set([400, 401, 403, 404, ...FROZEN_ROUTES.map((route) => route.status)]),
+    );
   });
 
   it("documents every refusal the matrix produced, for the operation that produced it", () => {
@@ -181,7 +184,10 @@ describe("a route documents every refusal it can produce", () => {
   it("answers every one of those refusals in the documented refusal shape", () => {
     const wrong: string[] = [];
     for (const refusal of refusals) {
-      const problems = violations(refusal.body, errorSchema, `${refusal.label} ${refusal.status}`);
+      // A frozen route's refusal is checked against its own schema (ADR 0039).
+      const frozen = frozenAnswer(refusal.label, refusal.status, refusal.body);
+      const schema = frozen ? contract.resolve({ $ref: `#/components/schemas/${frozen.schema}` }) : errorSchema;
+      const problems = violations(refusal.body, schema, `${refusal.label} ${refusal.status}`);
       if (problems.length > 0) wrong.push(`${refusal.label} (${refusal.probe}): ${problems.join("; ")}`);
     }
     expect(wrong).toEqual([]);

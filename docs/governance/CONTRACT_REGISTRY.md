@@ -201,9 +201,10 @@
 
 | الحقل | المعنى |
 | --- | --- |
-| `kind` | `contract` (حدث بإصداره، أو `METHOD /path`)، أو `property` (خاصية واحدة)، أو `enum-value` (قيمة واحدة من `enum`) |
+| `kind` | `contract` (حدث بإصداره، أو `METHOD /path`)، أو `property` (خاصية واحدة)، أو `enum-value` (قيمة واحدة من `enum`)، أو `response` (حالة استجابة واحدة من عملية HTTP تبقى منشورة)، أو `parameter` (معامل واحد من عملية كهذه) — الأخيران أُضيفا في 2026-12-23 لمسار مُجمَّد (ADR 0039) |
 | `id` | معرّف العقد كما في `contracts[]` |
 | `pointer` | للخاصية والقيمة: المسار نفسه الذي يكتبه `classify()` (مثل `/requestBody/content/application/json/schema/properties/legacy_id`) |
+| `pointer` لـ`response`/`parameter` | `/responses/<status>` (مثل `/responses/200`) أو `/parameters[<in>:<name>]` (مثل `/parameters[header:idempotency-key]`)، كما يكتبهما `classify()` في نتيجة `… removed` |
 | `value` | لـ`enum-value`: القيمة المُزالة |
 | `decision` · `date` · `pr` | القرار (`owner directive 2026-12-19 §6.2`)، تاريخه، وطلب الدمج (`waslah-app/core#N`) |
 | `since` | التزام Core كامل (40 hex) ما زال فيه السطح — دليل أن الإزالة حدثت فعلًا |
@@ -217,5 +218,7 @@
 - **X3 مع إعفاء `vendored`:** نسخة منقولة متأخرة عن Core بسطح مُتقاعد تُقبل بإعفاء ضيّق (SHA القاعدة، ≤ 30 يومًا) **فقط** إذا طابقت مدخلات `retired` كل نتيجة كسر بين `coreSha` الإعفاء وHEAD — القاعدة نفسها في C1 وX4. أي كسر غير مُدرج يبقى «لا إعفاء من تغيير كاسر». السبب: تقاعد سطح في ملف منقول (`core-v1.yaml` في Move Pro) لا يمكن أن يسبق دمجه في Core، لأن فحص الطزاجة لدى المستهلك يقارن برأس Core. اختبار: `tests/contract-registry-retired.test.ts` («X3: …»).
 
 **المدخلات الحالية (2026-12-19، waslah-app/core#179، `since` = `0ba953a1`):** `core.identity.linked.v1` و`move.identity.linked.v1` و`POST /v1/legacy-identities/erase` (عقود كاملة)؛ `legacy_id` و`source_system` في جسم `POST /v1/identities` وفي استجابة `GET /v1/identities/{identity_id}`؛ والقيمة `legacy_id` في `retained_identity_links[].reason` لـ`POST /v1/account-links/erase`. القرار والسياق في ADR 0037.
+
+**المدخلات المضافة (2026-12-23، waslah-app/core#185، `since` = `8e23534b`):** لـ`POST /v1/trust/commands` (العملية باقية وتجيب `410 TRUST_MOVED`، ADR 0039): `response` `/responses/200` و`/responses/409`، و`parameter` `/parameters[header:idempotency-key]`. يغطّي كلُّ مدخل نتيجةَ `<pointer> removed` بعينها فقط؛ حالةٌ أخرى أو معاملٌ آخر أو عمليةٌ أخرى تبقى كسرًا. R1 يثبتها مثل الخاصية (السطح موجود عند `since` ومُزال في HEAD، والعملية نفسها ما زالت منشورة). **R2 لا يفحص هذين النوعين:** العملية منشورة، فذِكرُ مستهلكٍ لها ليس إشارةً إلى سطح مُتقاعد. الاختبارات: `tests/contract-registry-retired.test.ts` («response and parameter entries …»، موجبة وسالبة). Move Pro ينسخ `core-v1.yaml` من Core main؛ حتى يعيد النسخ من commit الدمج يغطيه إعفاء `vendored` (`coreSha` `8e23534b`، ينتهي 2027-01-15)، مقبول فقط لأن المدخلات الثلاثة تطابق كل نتيجة كسر (X3).
 
 **ترتيب الدمج (2026-12-19):** Trust أزال سبب الاحتجاز القديم في waslah-app/trust#113 (يسبق هذا الطلب، لأن R2 يرفضه)؛ Market (#91) وMove Pro (#93) يسبقانه أيضًا. Move Pro يبقى ناسخًا لـ`core-v1.yaml` من Core main حتى الدمج، بإعفاء `vendored` (X3 أعلاه) يُزال في طلب Core التالي بعد أن يعيد Move Pro النسخ من commit الدمج.
