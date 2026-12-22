@@ -5,6 +5,19 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-22 — Consumer pins to the 2026-12-22 mains; Move Pro vendored waiver removed (F-07)
+
+- `node scripts/consumer-pins.mjs --update` moves all four pins to each consumer's main: market
+  `24a2fca5` → `a6ad4a46`, move-pro `2cc591ac` → `ef5ca4cf`, trust `471fbfc0` → `92adfdf5`, tools
+  `8cc38443` → `8f256ed2`.
+- `contracts/registry.json`: the `vendored` waiver for `wasla-move-pro:docs/contracts/core/transport/core-v1.yaml`
+  (`coreSha` `f9da69b2`, expires 2026-12-31) is removed. Move Pro main `ef5ca4cf` holds a byte-identical copy of
+  Core `contracts/openapi/core-v1.yaml`, and the nightly run against the default branches (run 51038094417)
+  reported `W waiver[0] … matches nothing`. With the old pin the waiver was still used, so on 2027-01-01 it would
+  have expired and turned the gating check red.
+- Configuration only: no code, contract, schema or deployment change. The required checks on this PR are the
+  compatibility evidence against the new pins.
+
 ## 2026-12-21 — Docs: `EXECUTION_STATE_2026-12.md` marked as a historical snapshot
 
 **Why:** the 2026-12-12 execution state still listed an account-link review queue (Wave 2) and `review_case_id` commitments that the owner decisions of 2026-12-19 (ADR 0037/0038: no automatic linking, no legacy identity bridge) supersede, and a stale `main`.
