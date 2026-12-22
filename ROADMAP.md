@@ -21,6 +21,7 @@ accepted every trust command, so CORE was still a second writer.
     (`scripts/lib/contract-retire.mjs`; R2 skips them because the operation stays published).
   - Move Pro's vendored copy is covered by a `vendored` waiver (`coreSha` `8e23534b`, expires 2027-01-15) until it
     re-vendors from the merge commit.
+  - The three `retired` entries record `pr: waslah-app/core#186` (this PR), not the issue #185.
 - Tests:
   - `tests/trust.test.ts` adds two cases: the 410 for 8 bodies, with and without a key, with one identical shape and
     no write; and 401 without a credential.
