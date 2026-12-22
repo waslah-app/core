@@ -2629,7 +2629,7 @@
       "pointer": "/responses/200",
       "decision": "owner directive 2026-12-23 §3 (trust writes frozen, ADR 0039)",
       "date": "2026-12-23",
-      "pr": "waslah-app/core#185",
+      "pr": "waslah-app/core#186",
       "since": "8e23534b160c57f6179a972a702e8cf47e9ea166"
     },
     {
@@ -2638,7 +2638,7 @@
       "pointer": "/responses/409",
       "decision": "owner directive 2026-12-23 §3 (trust writes frozen, ADR 0039)",
       "date": "2026-12-23",
-      "pr": "waslah-app/core#185",
+      "pr": "waslah-app/core#186",
       "since": "8e23534b160c57f6179a972a702e8cf47e9ea166"
     },
     {
@@ -2647,7 +2647,7 @@
       "pointer": "/parameters[header:idempotency-key]",
       "decision": "owner directive 2026-12-23 §3 (trust writes frozen, ADR 0039)",
       "date": "2026-12-23",
-      "pr": "waslah-app/core#185",
+      "pr": "waslah-app/core#186",
       "since": "8e23534b160c57f6179a972a702e8cf47e9ea166"
     }
   ]
