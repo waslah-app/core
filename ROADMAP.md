@@ -5,6 +5,18 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
+
+- `node scripts/consumer-pins.mjs --update market` and `--update move-pro`: market `20173e25` → `de43a22e`, taking
+  in market #122 (measured BASELINE on `20173e25`, CLM-0844) and #123 (`baseline.sh` strips ANSI and does not count
+  the `--log` file as a tree change, CLM-0845); move-pro `c9909d12` → `abb4134f`, taking in move-pro #106 (neutral
+  wording for Supabase `jafuchojgxzeuvibkkfx` in the readiness gate). All three are documentation, tests, or the
+  Market measurement workflow: nothing under `docs/contracts/`, `packages/core-client` or `scripts/ci/core-e2e/`,
+  so the contract surface Core reads did not change. Trust (`92adfdf5`) and Tools (`3225f564`) are current.
+- Locally against the new pins: `consumer-pins.mjs --check` and `--self-test` pass; `check-contract-registry.mjs`
+  reports 103 entries, 103 published contracts, cross-repository checks passed.
+- Configuration only: no code, contract, schema or deployment change.
+
 ## 2026-12-23 — Move Pro and Market consumer pins to the post-#105 mains (F-07, R-188-1)
 
 - `node scripts/consumer-pins.mjs --update move-pro market`: move-pro `03598146` → `c9909d12`, taking in

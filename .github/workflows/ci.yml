@@ -149,7 +149,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: waslah-app/market
-          ref: 20173e25083158e2c62a72ef08b8f71a525e521f # consumer-pin: market
+          ref: de43a22eabd822de8be7f30f4623512f4c702779 # consumer-pin: market
           path: .wasla-market
           fetch-depth: 1
           persist-credentials: false
