@@ -5,6 +5,18 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-23 — Move Pro and Market consumer pins to the post-#105 mains (F-07, R-188-1)
+
+- `node scripts/consumer-pins.mjs --update move-pro market`: move-pro `03598146` → `c9909d12`, taking in
+  move-pro #102 (ADR 0345: Telegram is an additional channel; identity provider open), #104 (PRD-004 reopened,
+  PRD-005…007 live NOT VERIFIED) and #105 (24 STATUS rows lowered from level 5). All three are documentation only:
+  `git diff --name-only 03598146 c9909d12` lists `ROADMAP.md`, `docs/**` only, with nothing under `docs/contracts/`,
+  so the contract surface Core reads did not change. market `7a7633d2` → `20173e25`, taking in market #120 (CORE pin
+  `065f6a65`) and #121 (`baseline-measure` read token). Trust (`92adfdf5`) and Tools (`3225f564`) are current.
+- Locally against the new pins: `consumer-pins.mjs --check` and `--self-test` pass; `check-contract-registry.mjs`
+  reports 103 entries, 103 published contracts, cross-repository checks passed.
+- Configuration only: no code, contract, schema or deployment change.
+
 ## 2026-12-23 — Market and Tools consumer pins to the 2026-12-23 mains (F-07)
 
 - `node scripts/consumer-pins.mjs --update market tools`: market `a6ad4a46` → `7a7633d2` (takes in market #110–#119,
