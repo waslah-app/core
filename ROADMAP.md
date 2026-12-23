@@ -5,6 +5,18 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-23 — Move Pro vendored waiver removed after the re-vendor (core#186 follow-up)
+
+- `contracts/registry.json`: the `vendored` waiver for `wasla-move-pro:docs/contracts/core/transport/core-v1.yaml`
+  (`coreSha` `8e23534b`, expires 2027-01-15) is removed. Move Pro main `03598146` (move-pro#103) holds a copy that
+  is byte-identical to Core `contracts/openapi/core-v1.yaml` at `a75c3d61`: sha256 `3701a850…b162` on both sides.
+- `.github/workflows/contract-registry.yml`: the Move Pro consumer pin moves `ef5ca4cf` → `03598146`
+  (`node scripts/consumer-pins.mjs --set`). Without it the registry check would read the old copy and X3 would fail
+  once the waiver is gone. The Market, Trust and Tools pins are unchanged.
+- Configuration only: no code, contract, schema or deployment change. Locally,
+  `check-contract-registry.mjs --repos <pinned checkouts> --base auto` passes (103 entries, cross-repository
+  checks passed). The required checks on this PR are the verdict.
+
 ## 2026-12-23 — Legacy trust writes frozen: `POST /v1/trust/commands` answers `410 TRUST_MOVED` (ADR 0039, core#185)
 
 **Why:** owner directive 2026-12-23 §3. The trust network belongs to WASLA Trust (ADR 0028), but CORE's route still
