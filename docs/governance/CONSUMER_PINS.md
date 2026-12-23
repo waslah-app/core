@@ -42,6 +42,10 @@ exercises**:
 When in doubt, move it: a pin PR that changes nothing is cheap, and a stale pin hides drift.
 Before a CORE release, all four pins must be current (`--drift` reports `current` for each).
 
+A consumer whose open PRs touch documentation only may be moved once, after they merge, instead of once per
+merge. On 2026-12-23 the Market (`7a7633d2`) and Tools (`3225f564`) pins moved, and Move Pro stayed at `03598146`
+until move-pro #104 and #105 (docs only) merge. A held pin is still reported by `--drift` every night.
+
 ## How
 
 ```sh

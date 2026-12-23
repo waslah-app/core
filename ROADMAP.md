@@ -5,6 +5,17 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-23 — Market and Tools consumer pins to the 2026-12-23 mains (F-07)
+
+- `node scripts/consumer-pins.mjs --update market tools`: market `a6ad4a46` → `7a7633d2` (takes in market #110–#119,
+  including the CORE pin `a75c3d61` of #118 and the `baseline-measure` workflow of #119), tools `8f256ed2` →
+  `3225f564` (tools #52). Trust is already current (`92adfdf5`). Move Pro stays at `03598146` until move-pro #104
+  and #105 (docs only) merge; then one pin PR moves it.
+- Locally against the new pins: `consumer-pins.mjs --check` and `--self-test` pass; `check-contract-registry.mjs`
+  reports 103 entries, 103 published contracts, cross-repository checks passed.
+- Configuration only: no code, contract, schema or deployment change. The required checks on this PR are the
+  compatibility evidence against the new pins.
+
 ## 2026-12-23 — Move Pro vendored waiver removed after the re-vendor (core#186 follow-up)
 
 - `contracts/registry.json`: the `vendored` waiver for `wasla-move-pro:docs/contracts/core/transport/core-v1.yaml`
