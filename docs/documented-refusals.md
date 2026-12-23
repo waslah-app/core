@@ -164,3 +164,10 @@ case …"). It makes every rewrite report "moved" and expects `503`, retryable,
 no audit, and the raw value still present. Then it lets the case move once and
 expects the retry to succeed with `200`.
 
+
+
+## 2026-12-23 — A frozen route (ADR 0039, waslah-app/core#185)
+
+`POST /v1/trust/commands` is frozen by owner decision: every authenticated call answers `410` with `code: TRUST_MOVED` and `owner: wasla-trust`, and nothing is written.
+
+That `410` is not a CORE `Error`: it has its own schema, `TrustMoved`, on this operation only, because adding a value to the shared `Error.code` enum changes every published operation (C1 reported it on all of them). The gate therefore checks a refusal against `TrustMoved` only when `tests/support/frozen.ts` lists the operation, status and code together; every other refusal is still checked against `Error`, and the set of statuses the matrix produces is now `400, 401, 403, 404, 410`.

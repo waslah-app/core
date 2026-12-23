@@ -193,7 +193,10 @@ function boundedText(value: unknown, max: number): string | null {
 }
 
 /**
- * Validates `POST /v1/trust/commands`. `null` is every undeclared shape — an
+ * Validated `POST /v1/trust/commands` until ADR 0039 froze the route, which
+ * now answers `410` without parsing. Kept, not deleted: it is the record of the
+ * closed command vocabulary the historical rows were written under, and no
+ * destructive change is part of the freeze. `null` is every undeclared shape — an
  * extra key, an unknown command, a value outside its list, an oversized name.
  * A malformed code answers `"NOT_FOUND"`, not `null`: the refusal must not
  * distinguish "defective code" from "code naming nobody".

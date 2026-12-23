@@ -18,7 +18,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 // @ts-expect-error - plain ESM shared with scripts/, deliberately not TypeScript.
-import { at, retiredCover, retiredShapeErrors } from "../scripts/lib/contract-retire.mjs";
+import { at, retiredCover, retiredProofError, retiredShapeErrors } from "../scripts/lib/contract-retire.mjs";
+// @ts-expect-error - plain ESM shared with scripts/, deliberately not TypeScript.
+import { classify } from "../scripts/lib/contract-compat.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PROBE = "core.retire.probe.v1";
@@ -285,6 +287,60 @@ describe("retired contract surfaces", () => {
     expect(retiredCover(retired, "GET /x", `${p} changed`, op, after)).toEqual([]); // not a pure subtraction
     expect(retiredCover([{ kind: "contract", id: "GET /x" }], "GET /x", "contract removed", op, undefined)).toEqual([0]);
     expect(retiredCover([{ kind: "contract", id: "GET /x" }], "GET /x", "/responses/200 removed", op, after)).toEqual([]);
+  });
+
+  // ADR 0039 (core#185): a frozen route stays published and loses what it can
+  // no longer answer. `response` and `parameter` entries cover exactly those
+  // removals and nothing else.
+  it("response and parameter entries cover only the removal they name", () => {
+    const op = {
+      parameters: [{ in: "header", name: "x-correlation-id" }, { in: "header", name: "idempotency-key", required: true }],
+      responses: { "200": { description: "ok" }, "409": { description: "reuse" }, "401": { description: "no" } },
+    };
+    const frozen = {
+      parameters: [{ in: "header", name: "x-correlation-id" }],
+      responses: { "401": { description: "no" }, "410": { description: "moved" } },
+    };
+    const found = classify(op, frozen);
+    expect(found.breaking.sort()).toEqual(["/parameters[header:idempotency-key] removed", "/responses/200 removed", "/responses/409 removed"]);
+    expect(found.additive).toEqual(["/responses/410 added"]);
+    const retired = [
+      { kind: "response", id: "POST /x", pointer: "/responses/200" },
+      { kind: "response", id: "POST /x", pointer: "/responses/409" },
+      { kind: "parameter", id: "POST /x", pointer: "/parameters[header:idempotency-key]" },
+    ];
+    expect(found.breaking.map((b: string) => retiredCover(retired, "POST /x", b, op, frozen))).toEqual([[2], [0], [1]]);
+    // Positive above; negatives: another operation, another status, another
+    // parameter, and a whole-contract removal are all still uncovered.
+    expect(retiredCover(retired, "POST /y", "/responses/200 removed", op, frozen)).toEqual([]);
+    expect(retiredCover(retired, "POST /x", "/responses/401 removed", op, frozen)).toEqual([]);
+    expect(retiredCover(retired, "POST /x", "/parameters[header:x-correlation-id] removed", op, frozen)).toEqual([]);
+    expect(retiredCover(retired, "POST /x", "contract removed", op, undefined)).toEqual([]);
+    expect(retiredCover(retired, "POST /x", "/responses/200/description changed", op, frozen)).toEqual([]);
+  });
+
+  it("response and parameter entries are proven against history and refused when malformed", () => {
+    const since = "0".repeat(40);
+    const op = { responses: { "200": {}, "401": {} }, parameters: [{ in: "header", name: "idempotency-key" }] };
+    const frozen = { responses: { "401": {} }, parameters: [] };
+    const response = { kind: "response", id: "POST /x", pointer: "/responses/200", ...DECISION, since };
+    const parameter = { kind: "parameter", id: "POST /x", pointer: "/parameters[header:idempotency-key]", ...DECISION, since };
+    expect(retiredProofError(response, op, frozen, classify)).toBeNull();
+    expect(retiredProofError(parameter, op, frozen, classify)).toBeNull();
+    expect(retiredProofError(response, op, op, classify)).toMatch(/was not removed/); // still answered
+    expect(retiredProofError(response, op, undefined, classify)).toMatch(/retire it with kind contract/);
+    expect(retiredShapeErrors([response, parameter], new Set(["POST /x"]))).toEqual([]);
+    const errors = retiredShapeErrors(
+      [
+        { ...response, pointer: "/responses/ok" },
+        { ...parameter, pointer: "/parameters/idempotency-key" },
+        { ...response, id: "core.some.event.v1" },
+      ],
+      new Set(),
+    ).join("\n");
+    expect(errors).toMatch(/a response pointer is \/responses\/<status>/);
+    expect(errors).toMatch(/a parameter pointer is \/parameters\[<in>:<name>\]/);
+    expect(errors).toMatch(/response entries apply to an HTTP operation/);
   });
 
   describe("mutation proof: the tests above notice a broken matcher", () => {

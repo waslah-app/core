@@ -7,60 +7,70 @@
  * step. The command name is parsed by the domain, and an unknown one is a
  * `400`, exactly like a known one with a field missing.
  *
+ * Frozen for writes since ADR 0039: `POST /v1/trust/commands` answers `410`.
+ *
  * Reads are `identity.read` and writes are `identity.write`: the graph is about
  * an identity and lives beside it. A separate `trust.write` permission would
  * have to be granted to every principal that already has `identity.write`, and
  * a permission nobody can hold without another one is a rename, not a boundary.
  */
 
-import { invalid } from "../../platform/errors.js";
 import { AUTHENTICATED } from "../../platform/http/authentication.js";
 import { opaqueBody } from "../../platform/http/body.js";
-import { keyed } from "../../platform/http/retry.js";
+import { natural } from "../../platform/http/retry.js";
 import type { Router } from "../../platform/http/router.js";
 import { requirePrincipal } from "../identity-access/http.js";
 import type { AuthenticatedPrincipal, IdentityService } from "../identity-access/service.js";
-import { parseTrustCommand } from "./domain.js";
 import type { TrustService } from "./service.js";
+
+/**
+ * The answer to every legacy trust write (owner decision 2026-12-23, ADR 0039).
+ *
+ * Returned, not thrown as a `CoreError`: the shared `Error.code` vocabulary is
+ * referenced by every operation CORE publishes, so adding a `gone` code there
+ * would change the contract of all of them (C1 counts an enum change as
+ * breaking) to announce the state of one. This body has its own schema,
+ * `TrustMoved`, documented on this route alone. `code` is `TRUST_MOVED`, the
+ * reason the owner decision names; `owner` is where the trust network lives now.
+ */
+export const TRUST_MOVED_STATUS = 410;
+export function trustMovedBody(correlationId: string) {
+  return {
+    code: "TRUST_MOVED" as const,
+    message: "the trust network moved to WASLA Trust; CORE accepts no trust writes",
+    owner: "wasla-trust" as const,
+    decision: "ADR 0039" as const,
+    retryable: false as const,
+    correlation_id: correlationId,
+  };
+}
 
 export function registerTrustRoutes(
   router: Router<AuthenticatedPrincipal>,
   trust: TrustService,
   identity: IdentityService,
 ): void {
+  // Frozen (owner decision 2026-12-23, ADR 0039, core#185): the trust network
+  // belongs to WASLA Trust (ADR 0028), so CORE accepts no new trust writes. The
+  // route stays registered so a caller gets `410 gone` with the reason and the
+  // new owner, never a `404` that reads as a typo. The body is not read and no
+  // key is required: nothing is written, so there is nothing to make repeatable.
+  // Authentication still comes first, as on every CORE route. Historical rows
+  // are kept and the read routes below keep serving them until the migration
+  // plan (trust/docs/migration/TRUST_OWNERSHIP_MIGRATION.md) is approved.
   router.post(
     "/v1/trust/commands",
-    // The body is validated by `parseTrustCommand`, not by `objectBody`: each
-    // command admits a different set of keys, and a field list here that
-    // declared the union of them would accept
-    // `{command: "circle.create", wasla_code: ...}`.
     opaqueBody(
-      "the command name decides which keys are legal, and `parseTrustCommand` is where that closed vocabulary lives; a field list here would be a second, weaker copy of it that accepts every key every command has",
+      "the route is frozen and answers `410` without reading the body (ADR 0039); declaring fields would make a retired command vocabulary look accepted",
     ),
     AUTHENTICATED,
-    keyed(
-      "the command endpoint creates circles, which a second call would duplicate. The caller's Idempotency-Key is what turns a retry into the answer CORE already gave; the endpoint itself cannot collapse a repeat, because `circle.create` twice is two circles by design",
+    natural(
+      "the route writes nothing and answers the same `410` every time, so a repeat is the same answer by construction (ADR 0039)",
     ),
-    async (ctx) => {
-      const actor = await requirePrincipal(ctx, identity, "identity.write");
-      const command = parseTrustCommand(ctx.input.raw());
-      // A person the caller names but cannot see is `{found:false}`, not 404:
-      // the answer is the same shape whether or not the target is visible, so a
-      // status cannot be used to ask whether a code exists. A malformed code is
-      // answered the same way, for the same reason.
-      if (command === "NOT_FOUND") return { status: 200, body: { found: false } };
-      // A shape no command declares: the caller sent keys the command does not
-      // have, or a value outside its list. This is the caller's mistake, not a
-      // missing resource.
-      if (command === null) throw invalid("unrecognised trust command");
-      return {
-        status: 200,
-        body: await trust.run(
-          { principal_id: actor.principal_id, identity_id: actor.identity_id },
-          command,
-        ),
-      };
-    },
+    // `AUTHENTICATED` answers `401` before this runs. No entitlement check after
+    // it: `403` would tell an unentitled caller the route still works for
+    // someone, and it works for no one.
+    async (ctx) => ({ status: TRUST_MOVED_STATUS, body: trustMovedBody(ctx.correlation_id) }),
   );
 
   // A person's card. The code is in the path because it is the thing a person

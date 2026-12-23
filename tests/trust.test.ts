@@ -514,83 +514,89 @@ describe("the routes answer with the same shapes the service does", () => {
       correlation_id: CORR,
     });
     const handle = await core.identity.assignPublicHandle(registered.identity.identity_id, CORR);
-    return { ...opened, token: session.token as string, identityId: registered.identity.identity_id, handle };
+    return {
+      ...opened,
+      token: session.token as string,
+      identityId: registered.identity.identity_id,
+      principalId: registered.principal.principal_id,
+      handle,
+    };
   }
 
-  it("creates a circle once per key, and answers a replay with the first answer", async () => {
-    const { core, store, token, identityId } = await signedIn();
-    const send = (key: string, body: unknown) =>
-      core.router.handle({
-        method: "POST",
-        url: "/v1/trust/commands",
-        headers: { authorization: `Bearer ${token}`, "idempotency-key": key },
-        body,
+  // ADR 0039 (owner decision 2026-12-23, core#185): the trust network belongs to
+  // WASLA Trust, so the legacy write route is frozen. These cases replace the
+  // ones that created circles over HTTP; the service-level cases above still
+  // pin the rules the historical rows were written under.
+  it("answers every legacy write with 410 TRUST_MOVED and writes nothing", async () => {
+    const { core, store, token, identityId, principalId } = await signedIn();
+    const before = await store.trust.countCirclesOwned(identityId);
+    const bodies: unknown[] = [
+      { command: "circle.create", name: "One" },
+      { command: "relationship.set", wasla_code: "WSL-nope", state: "saved" },
+      { command: "circle.teleport" },
+      {},
+    ];
+    const answers = [];
+    for (const [i, body] of bodies.entries()) {
+      // With a key and without one: the freeze does not depend on either.
+      for (const keyed of [true, false]) {
+        answers.push(
+          await core.router.handle({
+            method: "POST",
+            url: "/v1/trust/commands",
+            headers: {
+              authorization: `Bearer ${token}`,
+              ...(keyed ? { "idempotency-key": `trust-frozen-${i}` } : {}),
+            },
+            body,
+          }),
+        );
+      }
+    }
+    for (const answer of answers) {
+      expect(answer.status).toBe(410);
+      expect(answer.body).toMatchObject({
+        code: "TRUST_MOVED",
+        owner: "wasla-trust",
+        decision: "ADR 0039",
+        retryable: false,
       });
-
-    const first = await send("trust-key-1", { command: "circle.create", name: "One" });
-    expect(first.status).toBe(200);
-    const circleId = (first.body as { circle_id: string }).circle_id;
-    expect(circleId).toBeDefined();
-
-    const replay = await send("trust-key-1", { command: "circle.create", name: "One" });
-    expect(replay.status).toBe(200);
-    expect((replay.body as { circle_id: string }).circle_id).toBe(circleId);
-    expect(await store.trust.countCirclesOwned(identityId)).toBe(1);
-
-    const second = await send("trust-key-2", { command: "circle.create", name: "One" });
-    expect((second.body as { circle_id: string }).circle_id).not.toBe(circleId);
-    expect(await store.trust.countCirclesOwned(identityId)).toBe(2);
+      expect(answer.headers?.["idempotent-replay"]).toBeUndefined();
+    }
+    // Whatever the body said, the answer is the same: no command is parsed, so
+    // the status cannot tell a caller which commands, codes or people exist.
+    const shapes = new Set(answers.map((a) => JSON.stringify({ ...(a.body as object), correlation_id: null })));
+    expect(shapes.size).toBe(1);
+    expect(await store.trust.countCirclesOwned(identityId)).toBe(before);
+    // The historical graph is still readable through the service (no data is
+    // deleted by the freeze), and nothing above was added to it.
+    const overview = await core.trust.overview(identityId);
+    expect(principalId).toBeDefined();
+    expect(overview.circles).toEqual([]);
   });
 
-  it("answers a malformed or unheld code with the same absent body and status", async () => {
-    const { core, token } = await signedIn();
-    const ghost = publicHandleFromBytes(randomBytes(5));
-    const send = (code: string, key: string) =>
-      core.router.handle({
-        method: "POST",
-        url: "/v1/trust/commands",
-        headers: { authorization: `Bearer ${token}`, "idempotency-key": key },
-        body: { command: "relationship.set", wasla_code: code, state: "saved" },
-      });
-
-    const malformed = await send("WSL-nope", "trust-key-3");
-    const unknown = await send(ghost, "trust-key-4");
-    expect(malformed.status).toBe(200);
-    expect(unknown.status).toBe(200);
-    expect(malformed.body).toEqual({ found: false });
-    expect(unknown.body).toEqual({ found: false });
-  });
-
-  it("refuses a command whose shape no command declares, and one sent without a key", async () => {
-    const { core, token } = await signedIn();
-    const malformed = await core.router.handle({
+  it("answers an unauthenticated legacy write 401, before the freeze", async () => {
+    const { core, store, identityId } = await signedIn();
+    const anonymous = await core.router.handle({
       method: "POST",
       url: "/v1/trust/commands",
-      headers: { authorization: `Bearer ${token}`, "idempotency-key": "trust-key-5" },
-      body: { command: "circle.teleport" },
+      headers: { "idempotency-key": "trust-frozen-anon" },
+      body: { command: "circle.create", name: "Anon" },
     });
-    expect(malformed.status).toBe(400);
-    expect(malformed.body).toMatchObject({ code: "invalid_request", retryable: false });
-
-    const unkeyed = await core.router.handle({
-      method: "POST",
-      url: "/v1/trust/commands",
-      headers: { authorization: `Bearer ${token}` },
-      body: { command: "circle.create", name: "No key" },
-    });
-    expect(unkeyed.status).toBe(400);
-    expect(unkeyed.body).toMatchObject({ code: "invalid_request" });
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.body).toMatchObject({ code: "unauthenticated" });
+    expect(await store.trust.countCirclesOwned(identityId)).toBe(0);
   });
 
   it("reads the overview, a card and a circle without leaking what the viewer may not see", async () => {
-    const { core, token, identityId, handle } = await signedIn();
-    const created = await core.router.handle({
-      method: "POST",
-      url: "/v1/trust/commands",
-      headers: { authorization: `Bearer ${token}`, "idempotency-key": "trust-key-6" },
-      body: { command: "circle.create", name: "Visible" },
-    });
-    const circleId = (created.body as { circle_id: string }).circle_id;
+    const { core, token, identityId, principalId, handle } = await signedIn();
+    // A historical circle, written the way rows were written before ADR 0039
+    // froze the HTTP write route: the reads must keep serving it.
+    const created = await core.trust.run(
+      { principal_id: principalId, identity_id: identityId },
+      { command: "circle.create", name: "Visible" },
+    );
+    const circleId = created.circle_id as string;
 
     const overview = await core.router.handle({
       method: "GET",

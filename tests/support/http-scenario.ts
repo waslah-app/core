@@ -696,11 +696,20 @@ export async function runScenario(): Promise<Scenario> {
   // asked for, so both are assigned before the reads run.
   const adminIdentityId = registered.identity.identity_id;
   const adminHandle = await core.identity.assignPublicHandle(adminIdentityId, CORR);
-  const createdCircle = await call("POST", "/v1/trust/commands", "/v1/trust/commands", {
+  // ADR 0039 froze `POST /v1/trust/commands`: it answers `410 TRUST_MOVED` and
+  // writes nothing, so it is recorded for its own label and no longer makes the
+  // circle the reads need. No route can make one now, so — under this file's
+  // rule — the circle is written through the service, the way the historical
+  // rows the read routes still serve were written.
+  await call("POST", "/v1/trust/commands", "/v1/trust/commands", {
     command: "circle.create",
     name: "Response Gate Circle",
   });
-  const circleId = bodyOf<{ circle_id: string }>(createdCircle).circle_id;
+  const seededCircle = await core.trust.run(
+    { principal_id: principalId, identity_id: adminIdentityId },
+    { command: "circle.create", name: "Response Gate Circle" },
+  );
+  const circleId = seededCircle.circle_id as string;
   await call("GET", "/v1/trust/overview", "/v1/trust/overview");
   await call("GET", "/v1/trust/people/:wasla_code", `/v1/trust/people/${adminHandle.wasla_code}`);
   await call("GET", "/v1/trust/circles/:circle_id", `/v1/trust/circles/${circleId}`);

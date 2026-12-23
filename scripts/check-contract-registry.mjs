@@ -48,7 +48,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 import { createHash } from "node:crypto";
 import { join, relative } from "node:path";
 import { classify, canonical, contractContent, gitShow } from "./lib/contract-compat.mjs";
-import { retiredProofError, retiredShapeErrors, retiredToken, uncoveredBreaking } from "./lib/contract-retire.mjs";
+import { OPERATION_NARROWING_KINDS, retiredProofError, retiredShapeErrors, retiredToken, uncoveredBreaking } from "./lib/contract-retire.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const args = process.argv.slice(2);
@@ -473,6 +473,8 @@ if (reposDir) {
   const MIGRATION_HISTORY = /(^|\/)migrations\/[^/]+\.sql$/;
   for (const r of retired) {
     if (!r.id) continue;
+    // The operation stays published; only what it can answer narrowed (ADR 0039).
+    if (OPERATION_NARROWING_KINDS.has(r.kind)) continue;
     const rx = matcher({ kind: retiredKind(r.id), id: r.id });
     const token = r.kind === "contract" ? null : retiredToken(r);
     for (const [repo, list] of Object.entries(files)) {

@@ -2906,41 +2906,29 @@ paths:
     post:
       parameters:
         - $ref: "#/components/parameters/CorrelationId"
-        - $ref: "#/components/parameters/IdempotencyKey"
-      summary: Change the caller's trust graph
+      summary: Frozen — the trust network moved to WASLA Trust
       description: >-
-        One endpoint for the graph a person keeps. The body is a closed
-        vocabulary of commands — `relationship.set`, `circle.create`,
-        `circle.delete`, `circle.invite`, `circle.respond`, `circle.leave`,
-        `circle.remove_member`, `circle.notification_policy`,
-        `endorsement.give`, `endorsement.revoke`, `endorsement.display`,
-        `endorsement.hide` — and each command admits only its own keys. An
-        unknown command, a missing field or a value outside a command's list is
-        `400` `invalid_request`: the vocabulary is closed, so there is no
-        "unknown command accepted and ignored" branch.
+        Frozen by owner decision 2026-12-23 (ADR 0039, waslah-app/core#185).
+        The trust network belongs to WASLA Trust (ADR 0028), so CORE accepts no
+        new trust writes. An authenticated call answers `410` with
+        `code: TRUST_MOVED` and `owner: wasla-trust`, whatever the body says;
+        nothing is read from the body and nothing is written. An unauthenticated
+        call is still `401` first, as on every CORE route.
 
 
-        **No block oracle.** A command naming a person the caller may not
-        interact with answers `200` with `found: false` and changes nothing.
-        The status is not used to say whether the code exists, whether the
-        target blocked the caller, or whether the caller blocked the target:
-        all three are the same answer, because telling them apart would let a
-        caller probe for a block one command at a time.
-
-
-        The graph is written in one transaction with the audit entry that
-        records it, so a refusal leaves neither. The route requires an
-        `Idempotency-Key`: creating a circle is not naturally repeatable, and a
-        retry after a dropped response must return the circle already made
-        rather than a second one.
+        The route stays registered rather than removed so a caller gets a
+        reason and the new owner instead of a `404`. The former `200` (the
+        command result) and `409` (key reuse) answers and the `Idempotency-Key`
+        parameter are retired (`contracts/registry.json` → `retired`): the
+        route can no longer produce them, and a key would protect a write that
+        no longer happens. History is kept: no row is deleted and no migration
+        runs, and the read routes below keep serving the existing graph until a
+        transition plan is approved.
       requestBody:
         required: true
         description: >-
-          Opaque by design: which keys are legal is decided by the command
-          name, and `parseTrustCommand` is where that closed vocabulary lives.
-          A field list published here would be a second, weaker copy of it —
-          one that accepts every key of every command at once, which is exactly
-          what the parser refuses.
+          Not read. Kept so a client that still sends a command body gets the
+          `410` that names the new owner, not a `400` about its body.
         content:
           application/json:
             schema: { type: object }
@@ -2949,18 +2937,7 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { $ref: "#/components/responses/RateLimited" }
-        "409": { $ref: "#/components/responses/KeyReused" }
-        "200":
-          headers:
-            x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
-            x-ratelimit-limit: { $ref: "#/components/headers/RateLimitLimit" }
-            x-ratelimit-remaining: { $ref: "#/components/headers/RateLimitRemaining" }
-            x-ratelimit-reset: { $ref: "#/components/headers/RateLimitReset" }
-            idempotent-replay: { $ref: "#/components/headers/IdempotentReplay" }
-          description: The command was applied, or the named person was not visible
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/TrustCommandResult" }
+        "410": { $ref: "#/components/responses/TrustMoved" }
   /v1/trust/people/{wasla_code}:
     get:
       parameters:
@@ -3161,6 +3138,21 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    TrustMoved:
+      description: >-
+        The route is permanently frozen: the capability moved to another
+        WASLA product, named in `owner`. Not retryable — sending the request
+        again can never succeed here. Its own schema rather than the shared
+        `Error`, because adding a value to `Error.code` would change the
+        contract of every operation to describe one route (ADR 0039).
+      headers:
+        x-correlation-id: { $ref: "#/components/headers/CorrelationId" }
+        x-ratelimit-limit: { $ref: "#/components/headers/RateLimitLimit" }
+        x-ratelimit-remaining: { $ref: "#/components/headers/RateLimitRemaining" }
+        x-ratelimit-reset: { $ref: "#/components/headers/RateLimitReset" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/TrustMoved" }
     UnlimitedError:
       description: >
         The canonical error, answered by a route that is never rate limited, so
@@ -3726,6 +3718,16 @@ components:
         updated_at: { type: string, format: date-time }
         source_system: { type: string }
         legacy_id: { type: string, nullable: true }
+    TrustMoved:
+      type: object
+      required: [code, message, owner, decision, retryable, correlation_id]
+      properties:
+        code: { type: string, enum: [TRUST_MOVED] }
+        message: { type: string }
+        owner: { type: string, enum: [wasla-trust] }
+        decision: { type: string, enum: [ADR 0039] }
+        retryable: { type: boolean }
+        correlation_id: { type: string }
     Error:
       type: object
       required: [code, message, retryable, correlation_id]

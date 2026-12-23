@@ -207,3 +207,10 @@ behaviour of every route before this milestone.
 **Nothing sweeps the table.** Expired records stay until something deletes them;
 they are dead weight rather than wrong answers, because `find` will not return
 them.
+
+
+## 2026-12-23 — A frozen route (ADR 0039, waslah-app/core#185)
+
+`POST /v1/trust/commands` is frozen by owner decision: every authenticated call answers `410` with `code: TRUST_MOVED` and `owner: wasla-trust`, and nothing is written.
+
+The route was `keyed`; it is now `natural`, because a route that writes nothing returns the same answer every time. The keyed set is five routes: `POST /v1/geography/cities`, `/v1/geography/countries`, `/v1/geography/service-areas`, `/v1/organizations` and `/v1/subscriptions`. The route's `Idempotency-Key` parameter and its `409` key-reuse answer are retired in `contracts/registry.json` (`retired`, kinds `parameter` and `response`). A client that still sends a key gets the same `410`, never `idempotent-replay`.

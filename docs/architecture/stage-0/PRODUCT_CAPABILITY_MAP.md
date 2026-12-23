@@ -29,7 +29,7 @@
 
 | الطبقة | ما فيها فعلاً | الحالة | الدليل |
 | --- | --- | --- | --- |
-| **في Core** (`src/modules/trust/`) | 4 مسارات: `POST /v1/trust/commands`، `GET /v1/trust/people/:wasla_code`، `GET /v1/trust/overview`، `GET /v1/trust/circles/:circle_id`؛ 15 أمراً (علاقة، دائرة، دعوة، مغادرة، إزالة، سياسةُ إشعار، تأييد)؛ 5 جداول | مبنيّ + موصول، **غيرُ منشور** (Core غيرُ منشور) | `wasla-core@73f1467` · `src/modules/trust/domain.ts:67-77` · `db/migrations/0023_trust_network.sql` · `HIGH` |
+| **في Core** (`src/modules/trust/`) | 4 مسارات: `POST /v1/trust/commands` (مُجمَّد منذ 2026-12-23: `410 TRUST_MOVED`، ADR 0039)، `GET /v1/trust/people/:wasla_code`، `GET /v1/trust/overview`، `GET /v1/trust/circles/:circle_id`؛ 15 أمراً (علاقة، دائرة، دعوة، مغادرة، إزالة، سياسةُ إشعار، تأييد)؛ 5 جداول | مبنيّ + موصول، **غيرُ منشور** (Core غيرُ منشور) | `wasla-core@73f1467` · `src/modules/trust/domain.ts:67-77` · `db/migrations/0023_trust_network.sql` · `HIGH` |
 | **في Move** (`waslah-move`) | شبكةُ علاقاتٍ ودوائرُ وتأييداتٌ: `trust_relationships`، `trust_circles`، `trust_endorsements`، `trust_consent_log`… داخلَ تطبيقِ Move | مبنيّ + موصول + **نشطٌ تطويريّاً** (لا دليلَ تشغيليَّ في هذه الوثائق) | `waslah-move@0b0bc807` · `supabase/migrations/*trust*` · `HIGH` |
 | **في `wasla-trust`** (مستودعٌ خاصّ) | 11 ملفّاً: `wasla-code`، `qr-token`، `resolve`، `store/{memory,pg}`، 5 مسارات HTTP، هجرةٌ واحدة | مبنيّ جزئياً، **بلا CI وبلا نشر وبلا هويّةٍ حقيقيّة** (رأسٌ مؤقّتٌ `x-identity-id`) | `wasla-trust@9b9083e` · `README.md` · `MEDIUM` (لم يُشغَّل) |
 

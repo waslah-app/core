@@ -18,7 +18,18 @@
  *   - `enum-value`  one value removed from one enum (`<pointer> changed`),
  *                   accepted only when the enum after the change is the enum
  *                   before it minus the retired values — nothing added,
- *                   nothing else removed, order kept.
+ *                   nothing else removed, order kept;
+ *   - `response`    one response status removed from an operation that stays
+ *                   published (`/responses/<status> removed`), for a route an
+ *                   owner decision froze rather than deleted (ADR 0039: the
+ *                   route answers `410` and can no longer produce its `200`);
+ *   - `parameter`   one parameter removed from such an operation
+ *                   (`/parameters[<in>:<name>] removed`), e.g. the
+ *                   `Idempotency-Key` a frozen route no longer reads.
+ *
+ * `response` and `parameter` entries are not scanned against consumers (R2):
+ * the operation itself stays published, so a consumer that names it is not
+ * referencing a retired surface; what changed is what it can answer.
  *
  * Anything a retired entry does not match is still breaking. The caller
  * (scripts/check-contract-registry.mjs) also proves every entry against Core
@@ -27,7 +38,13 @@
  * checkout for references to a retired surface, with no waiver.
  */
 
-export const RETIRE_KINDS = new Set(["contract", "property", "enum-value"]);
+export const RETIRE_KINDS = new Set(["contract", "property", "enum-value", "response", "parameter"]);
+
+/** Kinds that narrow an operation which stays published (ADR 0039); R2 does not scan them. */
+export const OPERATION_NARROWING_KINDS = new Set(["response", "parameter"]);
+
+const RESPONSE_POINTER = /^\/responses\/[1-5][0-9][0-9]$/;
+const PARAMETER_POINTER = /^\/parameters\[(header|query|path|cookie):[A-Za-z0-9_-]+\]$/;
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -69,6 +86,7 @@ export function retiredCover(retired, id, finding, before, after) {
     return mine.filter(([r]) => r.kind === "contract").map(([, i]) => i);
   }
   for (const [r, i] of mine) {
+    if (OPERATION_NARROWING_KINDS.has(r.kind) && finding === `${r.pointer} removed`) return [i];
     if (r.kind !== "property") continue;
     if (finding === `${r.pointer} removed`) return [i];
     const parts = propertyParts(r.pointer);
@@ -103,7 +121,7 @@ export function retiredShapeErrors(retired, contractIds) {
   const errors = [];
   retired.forEach((r, i) => {
     const where = `R0 retired[${i}] ${r.kind} ${r.id}${r.pointer ? ` ${r.pointer}` : ""}`;
-    if (!RETIRE_KINDS.has(r.kind)) errors.push(`${where}: kind must be contract, property or enum-value`);
+    if (!RETIRE_KINDS.has(r.kind)) errors.push(`${where}: kind must be contract, property, enum-value, response or parameter`);
     if (typeof r.id !== "string" || !r.id) errors.push(`${where}: id (event id+version or METHOD /path) is required`);
     if (typeof r.decision !== "string" || r.decision.trim().length < 10) errors.push(`${where}: decision must name the owner decision`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date ?? "")) errors.push(`${where}: date must be YYYY-MM-DD`);
@@ -112,6 +130,9 @@ export function retiredShapeErrors(retired, contractIds) {
     if (r.kind !== "contract" && !(typeof r.pointer === "string" && r.pointer.startsWith("/"))) errors.push(`${where}: pointer is required`);
     if (r.kind === "property" && !propertyParts(r.pointer ?? "")) errors.push(`${where}: a property pointer ends in /properties/<name>`);
     if (r.kind === "enum-value" && !(typeof r.value === "string" && r.value)) errors.push(`${where}: value is required`);
+    if (r.kind === "response" && !RESPONSE_POINTER.test(r.pointer ?? "")) errors.push(`${where}: a response pointer is /responses/<status>`);
+    if (r.kind === "parameter" && !PARAMETER_POINTER.test(r.pointer ?? "")) errors.push(`${where}: a parameter pointer is /parameters[<in>:<name>]`);
+    if (OPERATION_NARROWING_KINDS.has(r.kind) && !/^(GET|POST|PUT|PATCH|DELETE) \//.test(r.id ?? "")) errors.push(`${where}: ${r.kind} entries apply to an HTTP operation (METHOD /path)`);
     if (r.kind === "contract" && contractIds.has(r.id)) {
       errors.push(`${where}: still in contracts[] — a retirement records a removal, it cannot pre-authorise one`);
     }
@@ -138,7 +159,7 @@ export function retiredProofError(r, atSince, atHead, classify) {
   }
   if (atSince === undefined) return `the contract did not exist at ${r.since.slice(0, 12)}`;
   if (atHead === undefined) return "the whole contract is gone — retire it with kind contract instead";
-  if (r.kind === "property") {
+  if (r.kind === "property" || OPERATION_NARROWING_KINDS.has(r.kind)) {
     return classify(atSince, atHead).breaking.includes(`${r.pointer} removed`) ? null : `${r.pointer} was not removed since ${r.since.slice(0, 12)}`;
   }
   const was = at(atSince, r.pointer);

@@ -184,3 +184,10 @@ suspicion as a red one.
   its published `409` has a real producer and that the producer is the key-reuse
   refusal, so the decision cannot be quietly reversed in either direction without a
   failing test.
+
+
+## 2026-12-23 — A frozen route (ADR 0039, waslah-app/core#185)
+
+`POST /v1/trust/commands` is frozen by owner decision: every authenticated call answers `410` with `code: TRUST_MOVED` and `owner: wasla-trust`, and nothing is written.
+
+It leaves the conflict surface. Its `409` was the platform's key-reuse refusal, and a route that reads no key cannot produce it, so the `key_reuse` driver is removed and the census is three routes (`POST /v1/geography/cities`, `/v1/geography/countries`, `/v1/organizations`); the domain count is `DRIVERS.length - 3`. The `409` is retired in the registry, not left documented: a documented refusal no request can reach is the defect this gate exists to catch.

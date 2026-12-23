@@ -78,6 +78,10 @@ const answerFor = (operation: Operation) => {
   return answer;
 };
 
+/** An operation that documents no `2xx` response: frozen by an owner decision (ADR 0039). */
+const frozen = (operation: Operation) =>
+  ![...operation.responses.keys()].some((status) => /^2\d\d$/.test(status));
+
 describe("declared HTTP responses", () => {
   it("publishes a contract a parser can read, with no junk keys in any response", () => {
     expect(contract.operations.length).toBeGreaterThan(0);
@@ -168,9 +172,24 @@ describe("declared HTTP responses", () => {
     const refused: string[] = [];
     for (const operation of contract.operations) {
       const answer = answerFor(operation);
+      // A frozen operation (ADR 0039) documents no success at all, so its `410`
+      // is the answer whose schema is checked; the next case pins which ones.
+      if (frozen(operation) && answer.status === 410) continue;
       if (answer.status >= 400) refused.push(`${operation.label} → ${answer.status}`);
     }
     expect(refused).toEqual([]);
+  });
+
+  it("freezes only the operations an owner decision froze, and each answers 410", () => {
+    // A contract that drops every 2xx from an operation is either a frozen route
+    // or a mistake; the list says which, so the second cannot pass as the first.
+    const frozenOps = contract.operations.filter(frozen).map((operation) => operation.label);
+    expect(frozenOps).toEqual(["POST /v1/trust/commands"]);
+    for (const label of frozenOps) {
+      const answer = scenario.answers.get(label);
+      expect(answer?.status, label).toBe(410);
+      expect(answer?.body, label).toMatchObject({ code: "TRUST_MOVED", owner: "wasla-trust" });
+    }
   });
 
   it("refuses with the documented Error shape", async () => {
