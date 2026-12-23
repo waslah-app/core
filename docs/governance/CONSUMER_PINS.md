@@ -45,7 +45,8 @@ Before a CORE release, all four pins must be current (`--drift` reports `current
 A consumer whose open PRs touch documentation only may be moved once, after they merge, instead of once per
 merge. On 2026-12-23 the Market (`7a7633d2`) and Tools (`3225f564`) pins moved, and Move Pro stayed at `03598146`
 until move-pro #104 and #105 (docs only) merged; the next pin PR then moved it to `c9909d12` and named all three
-Move Pro PRs it took in (#102, #104, #105). A held pin is still reported by `--drift` every night.
+Move Pro PRs it took in (#102, #104, #105). On 2026-12-24 the same rule moved Market to `de43a22e` (#122, #123)
+and Move Pro to `abb4134f` (#106) in one PR. A held pin is still reported by `--drift` every night.
 
 ## How
 
