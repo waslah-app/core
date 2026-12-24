@@ -130,7 +130,10 @@ node --test deploy/backup/kit/test/
 | B-6 | `disable`/`prefer`/`require`/بلا وضع لمضيف بعيد مرفوضة؛ `verify-full`/`verify-ca` مقبولة؛ تصنيف المضيف المحلي |
 | B-7 | استعادة فشلت بعد إنشاء القاعدة: الخطأ يحمل اسمها و`target_left`، والقاعدة باقية للفحص |
 
-CI: الوظيفة `backup-kit` في `.github/workflows/ci.yml` على PostgreSQL 17 و18.
+CI: الوظيفة `backup-kit` في `.github/workflows/ci.yml` على PostgreSQL 17 و18، وهي **غير مطلوبة** في Ruleset. لكي يكون
+الفشل مانعًا دون تغيير أي Ruleset، تعمل الحزمة نفسها أيضًا خطوةً داخل الوظيفة المطلوبة `Multi-site backup and DR drill`
+على PostgreSQL 17 (خطوة لا `needs:`، لأن وظيفة مطلوبة تُتخطّى بسبب فشل اعتمادها قد تُقرأ ناجحة). PG 18 مُلاحَظ فقط؛
+جعل وظيفتي المصفوفة مطلوبتين قرار مالك.
 
 ## ما لم يُختبر (صراحة)
 

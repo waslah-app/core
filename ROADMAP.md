@@ -5,6 +5,17 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup kit v2 enforced through a required check (review core#193 update, GOV-1)
+
+- The `Backup kit v2 (synthetic, PG 17/18)` jobs are not required status checks, so a red kit would not block a
+  merge. Without changing any ruleset, `.github/workflows/ci.yml` now also runs `node --test deploy/backup/kit/test/`
+  on PostgreSQL 17 as a step of the required job `Multi-site backup and DR drill (encrypted, restore-verified)`,
+  after the drill; junit evidence joins `dr-drill-evidence`. A step rather than `needs:`, because a required job
+  skipped after a failed dependency can read as passing. No packaged cluster is created (the drill's service owns
+  5432). `ci.yml` has no `paths` filter: the job runs on every push and pull request.
+- Recorded in `docs/governance/OPS_CI_GATES.md` and the kit README. PG 18 stays observed only; making the matrix jobs
+  required, or naming them in the ruleset, is an owner decision.
+
 ## 2026-12-24 — Backup kit v2: review core#193 findings B-1..B-7 fixed (backup phase, PR A, cycle 2)
 
 - B-1 authenticity: new `deploy/backup/kit/seal.mjs`. Encrypt-then-sign: an Ed25519 seal (`wasla-backup-seal/1`,
