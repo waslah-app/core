@@ -5,6 +5,14 @@ Owner directive summary: `DIRECTIVE.md` held by the orchestrator (owner message
 2026-12-12). Labels: VERIFIED / PARTIALLY VERIFIED / NOT VERIFIED / BLOCKED / FAILED.
 
 
+## Status notice (2026-12-24) — handover re-measurement
+
+Core `main` is now `823635139f45238f7237b9514939077a60de291d` (merge of core#195, measured 2026-12-24).
+The 2026-12-21 notice below still applies. A fresh, independent handover audit of all five repositories
+(heads, PRs, branches, rulesets, secret scan, owner decisions in code) is in
+`docs/governance/HANDOVER_AUDIT_2026-12-24.md`. Open in Core at that time: core#192 (CI, updated to main,
+awaiting a new Code Owner review) and core#191 (Market pin, must follow #192).
+
 ## Status notice (2026-12-21) — this document is a historical snapshot
 
 Written 2026-12-12 at `main = d067d84`; Core `main` is now `4bfc534c59188fb428fb5c62b1b069f1b5579adb`

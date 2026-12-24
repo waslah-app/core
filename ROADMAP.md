@@ -5,6 +5,14 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Handover forensic audit of the five repositories (documentation only)
+
+- New `docs/governance/HANDOVER_AUDIT_2026-12-24.md`: heads, PR counts, rulesets (0 bypass actors, all five),
+  branches with unmerged work (none deleted), gitleaks scan of all refs (no active operational secret found;
+  values never printed), owner decisions checked in code, and findings F-1..F-6.
+- `docs/EXECUTION_STATE_2026-12.md` gets a dated notice pointing at main `82363513`; history kept.
+- No code, contract, schema, workflow, ruleset or deployment change.
+
 ## 2026-12-24 — Backup kit v2 on main: status references after merging core#193
 
 - Documentation only. core#193 was merged to main as `63a6c98a` (squash of head `0a49c7b8`, approved by skyosv10-art
