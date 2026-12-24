@@ -517,6 +517,18 @@ jobs:
           PG_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:5432
           DR_DRILL_WORK: ${{ runner.temp }}/dr-drill
         run: bash deploy/backup/dr-drill.sh
+      # GOV-1 (review core#193 update): the `backup-kit` matrix is not a required check, so a red kit
+      # would not block a merge. Without touching any ruleset, the same kit suite also runs here, inside
+      # this REQUIRED job, so a kit failure fails a required check. A step, not `needs:` — a required job
+      # skipped because a dependency failed can read as passing. The PG 17/18 matrix stays as the wider
+      # signal; making it required too is an owner decision (docs/governance/OPS_CI_GATES.md).
+      - name: Backup kit v2 tests, enforced through this required check (PG 17, synthetic)
+        run: |
+          # Server binaries for the kit's throwaway cluster; no packaged cluster, so nothing
+          # competes with the drill's service container on 5432.
+          echo 'create_main_cluster = false' | sudo tee /etc/postgresql-common/createcluster.conf >/dev/null
+          sudo apt-get install -y -qq postgresql-17 >/dev/null
+          PG_BINDIR=/usr/lib/postgresql/17/bin node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$RUNNER_TEMP/dr-drill/backup-kit.junit.xml" deploy/backup/kit/test/
       - name: Evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -525,6 +537,41 @@ jobs:
           path: |
             ${{ runner.temp }}/dr-drill/evidence.json
             ${{ runner.temp }}/dr-drill/logs/
+            ${{ runner.temp }}/dr-drill/backup-kit.junit.xml
+          if-no-files-found: error
+
+  backup-kit:
+    # Product-neutral backup contract v2 (ADR 0040): engine, database adapters, storage adapters
+    # and restore verifier, proved against synthetic data only. No secret, no network destination:
+    # the S3 path runs against an in-process fake that checks SigV4 and injects faults.
+    name: Backup kit v2 (synthetic, PG ${{ matrix.pg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ["17", "18"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: PostgreSQL server binaries (initdb for a throwaway cluster) and age
+        run: |
+          # Same reason as backup-dr: a 403 from an unused third-party source must not stop apt.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-${{ matrix.pg }}" age >/dev/null
+          echo "PG_BINDIR=/usr/lib/postgresql/${{ matrix.pg }}/bin" >> "$GITHUB_ENV"
+          echo "/usr/lib/postgresql/${{ matrix.pg }}/bin" >> "$GITHUB_PATH"
+      - name: Kit tests (backup -> encrypted -> two destinations -> restore into new DB -> compare)
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$RUNNER_TEMP/backup-kit.junit.xml" deploy/backup/kit/test/
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backup-kit-evidence-pg${{ matrix.pg }}
+          path: ${{ runner.temp }}/backup-kit.junit.xml
           if-no-files-found: error
 
   integration-stack:
