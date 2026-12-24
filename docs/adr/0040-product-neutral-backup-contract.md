@@ -2,7 +2,7 @@
 
 **الحالة:** proposed (هندسي؛ لا قرار مالك مطلوب لاعتماد الشكل، والقرارات المفتوحة في §6)
 **التاريخ:** 2026-12-24
-**المرتبط:** `docs/backup-dr.md` (التصميم متعدد المواقع، manifest v1)، `deploy/backup/kit/README.md` (التنفيذ، PR #193 (APPROVED على الرأس 15aadcda، غير مدمج؛ الأدلة الاصطناعية PARTIALLY VERIFIED) — غير موجود على main بعد)،
+**المرتبط:** `docs/backup-dr.md` (التصميم متعدد المواقع، manifest v1)، `deploy/backup/kit/README.md` (التنفيذ، PR #193 (مدمج في main ‏`63a6c98a` بعد APPROVED على الرأس `0a49c7b8`؛ الأدلة الاصطناعية PARTIALLY VERIFIED))،
 `docs/backup/SUPABASE_INVENTORY_2026-12-24.md`، `docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md`،
 `docs/backup/PRODUCT_BACKUP_COVERAGE.md`
 

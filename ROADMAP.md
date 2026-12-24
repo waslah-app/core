@@ -5,6 +5,15 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup kit v2 on main: status references after merging core#193
+
+- Documentation only. core#193 was merged to main as `63a6c98a` (squash of head `0a49c7b8`, approved by skyosv10-art
+  on that head). Every active reference in the coverage matrix, ADR 0040, `docs/adr/README.md` and `docs/backup-dr.md`
+  now reads "merged to main as 63a6c98a after APPROVED on head 0a49c7b8; synthetic evidence PARTIALLY VERIFIED".
+- The merge does not raise the evidence level: the kit is proved on synthetic data only, with no production source,
+  no real storage destination and no freshness guarantee. ADR 0040 stays `proposed`; no owner decision changed.
+- Earlier entries are kept as history; the #194 entry's status line is marked as superseded.
+
 ## 2026-12-24 — Backup kit v2: opaque seal and object names (review core#193, B-5 gap)
 
 - Encryption stays mandatory for every product (artefact, manifest, verification record); no plaintext mode.
@@ -75,7 +84,7 @@
 ## 2026-12-24 — Backup phase: Supabase inventory, ADR 0040, Neon destination proposal, per-product coverage (PR B)
 
 - Documentation only. `docs/adr/0040-product-neutral-backup-contract.md` (proposed) fixes the four-part contract and
-  manifest v2 implemented in PR #193 (APPROVED on head 15aadcda, UNMERGED; synthetic evidence PARTIALLY VERIFIED); `docs/backup-dr.md` points to it and stays in force.
+  manifest v2 implemented in PR #193 (then APPROVED on head 15aadcda, UNMERGED; synthetic evidence PARTIALLY VERIFIED — status when #194 merged; superseded by the entry above); `docs/backup-dr.md` points to it and stays in force.
 - `docs/backup/SUPABASE_INVENTORY_2026-12-24.md` + `supabase-refs-2026-12-24.csv`: 1094 files with references across
   core `339bfa74`, market `4a2c7f1c`, move-pro `abb4134f`, trust `92adfdf5`, tools `3225f564`, classified (runtime,
   workflows, scripts, secret names without values, current docs, decisions, historical evidence, tests, schema).
@@ -91,7 +100,7 @@
   PARTIALLY VERIFIED in the coverage matrix, ADR 0040, `docs/adr/README.md` and `docs/backup-dr.md`. D-1 — the new
   docs no longer carry Neon organisation/project/branch ids or Supabase project refs (logical labels instead);
   historical references elsewhere are untouched; publishing infrastructure ids in public repos is an owner decision.
-- Status correction (cycle 3): skyosv10-art approved PR #193 on head `15aadcda`. Every active reference
+- Status correction (cycle 3; history — superseded after the merge, see the merged-status entry above): skyosv10-art approved PR #193 on head `15aadcda`. Every active reference
   now reads APPROVED (the reviewer's decision on that head), UNMERGED (merge state) and PARTIALLY VERIFIED (synthetic
   evidence only: no production run, no real storage destination). Files: the coverage matrix, ADR 0040,
   `docs/adr/README.md`, `docs/backup-dr.md` and this entry. The approval covers only that head; a new #193 head needs a
