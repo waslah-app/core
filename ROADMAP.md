@@ -5,6 +5,21 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup phase: Supabase inventory, ADR 0040, Neon destination proposal, per-product coverage (PR B)
+
+- Documentation only. `docs/adr/0040-product-neutral-backup-contract.md` (proposed) fixes the four-part contract and
+  manifest v2 implemented in core#193; `docs/backup-dr.md` points to it and stays in force.
+- `docs/backup/SUPABASE_INVENTORY_2026-12-24.md` + `supabase-refs-2026-12-24.csv`: 1094 files with references across
+  core `339bfa74`, market `4a2c7f1c`, move-pro `abb4134f`, trust `92adfdf5`, tools `3225f564`, classified (runtime,
+  workflows, scripts, secret names without values, current docs, decisions, historical evidence, tests, schema).
+  13 active dependencies listed; Market's `db-backup.yml` against the reserved project is BLOCKED_OWNER_DECISION and
+  left running (only production backup). No secret read, changed or deleted; org secrets list 403.
+- `docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md`: read-only Neon state; recommends a separate `wasla-backups`
+  project (not the `uploads` bucket, not the production branch); credential, encryption, capacity, egress and cost
+  requirements. Nothing created or written in Neon.
+- `docs/backup/PRODUCT_BACKUP_COVERAGE.md`: no product is covered end to end today; Market success is not evidence
+  for the others.
+
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
 
 - `node scripts/consumer-pins.mjs --update market` and `--update move-pro`: market `20173e25` → `de43a22e`, taking
