@@ -5,6 +5,22 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Host-bundle edge on a chosen loopback alias (runs 51459860829, 51506826235)
+
+- `main` CI run 51459860829 (`339bfa74`) failed in `Independent host bundle`: `127.0.0.2:443 address already in
+  use`. A listener census before `compose up` (run 51506826235) named the holder: the runner's own
+  `outbound-proxy` on `127.0.0.2:443`. The earlier rerun that passed ran on a runner without it.
+- The job now lists listeners on 80/443, fails naming the holder if one is on the wildcard address, and otherwise
+  picks the first free alias in `127.0.0.2`…`127.0.0.50` (`CORE_EDGE_ADDR`). Ports stay 80/443; TLS and every
+  assertion are unchanged (`docs/governance/CI_JOB_ISOLATION.md`, addendum).
+- Review core#192 cycle 2 (N1–N3): the selection moved to `.github/ci/edge-addr.sh` with a saved test
+  `.github/ci/edge-addr.test.sh` (10 cases, run in the job before the choice and locally); the census fails closed
+  (`ss` error or an empty socket table stops the job); the chosen alias goes to the step summary; after
+  `compose up`, `docker compose port proxy 443` must equal `$CORE_EDGE_ADDR:443`.
+- CI only: no code, contract, schema or deployment change; `deploy/compose.yaml` defaults unchanged.
+- Branch updated to main `82363513` (merge of core#195) by merge commit; no force push. Earlier approvals on
+  `f4299172` are stale and a new review is required on the new head.
+
 ## 2026-12-24 — Backup kit v2 on main: status references after merging core#193
 
 - Documentation only. core#193 was merged to main as `63a6c98a` (squash of head `0a49c7b8`, approved by skyosv10-art
