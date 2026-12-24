@@ -5,11 +5,13 @@
 import { copyFileSync, chmodSync, existsSync, linkSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { BackupRefusal } from '../crypto.mjs';
+import { assertSafeKey } from '../contract.mjs';
 
 export function createLocalStorage({ root, id = 'local' }) {
   if (!root) throw new BackupRefusal('no_backup_destination', 'local destination root is empty');
   const base = resolve(root);
   const pathOf = (key) => {
+    assertSafeKey(key); // B-2: one rule on every destination, not only a path check
     const p = resolve(base, key);
     if (!p.startsWith(base + sep)) throw new BackupRefusal('invalid_key', 'key escapes the destination root');
     return p;

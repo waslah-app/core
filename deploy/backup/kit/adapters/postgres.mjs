@@ -54,8 +54,24 @@ export function libpqEnv(url, overrideDb) {
   try { u = new URL(url); } catch { throw new BackupRefusal('invalid_database_url', 'not a URL (value not shown)'); }
   if (!/^postgres(ql)?:$/.test(u.protocol)) throw new BackupRefusal('invalid_database_url', 'scheme is not postgresql');
   const env = { PGHOST: decodeURIComponent(u.hostname), PGPORT: u.port || '5432', PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password), PGDATABASE: overrideDb ?? decodeURIComponent(u.pathname.slice(1) || 'postgres') };
-  const ssl = u.searchParams.get('sslmode'); if (ssl) env.PGSSLMODE = ssl;
+  const qhost = u.searchParams.get('host');
+  if (qhost) env.PGHOST = qhost;
+  // Review core#193 B-6: off-host connections must authenticate the server. libpq's
+  // default (prefer) and require do not check the certificate, so a network attacker
+  // could receive the dump or feed a forged one. Only loopback and unix sockets may
+  // use another mode. A root CA, if needed, comes from libpq's own PGSSLROOTCERT.
+  const ssl = u.searchParams.get('sslmode');
+  if (!isLocalHost(env.PGHOST) && ssl !== 'verify-full' && ssl !== 'verify-ca') throw new BackupRefusal('insecure_transport', 'a non-local database requires sslmode=verify-full (or verify-ca)');
+  if (ssl) env.PGSSLMODE = ssl;
   return env;
+}
+
+/** Loopback names/addresses and unix-socket directories only. */
+export function isLocalHost(host) {
+  const h = String(host ?? '').replace(/^\[|\]$/g, '');
+  if (h === '' || h.startsWith('/')) return true; // libpq: empty -> default socket; '/dir' -> unix socket
+  if (h === 'localhost' || h === '::1') return true;
+  return /^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(h);
 }
 
 class Session {

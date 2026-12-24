@@ -3,7 +3,7 @@
 // verifies SigV4. The fake is a simulation of the documented API, not evidence
 // about Neon itself: no Neon request is made by any test.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -56,6 +56,15 @@ export function ageKeys(dir) {
   execFileSync('age-keygen', ['-o', id], { stdio: 'ignore' });
   const recipient = execFileSync('age-keygen', ['-y', id]).toString().trim();
   return { identity: id, recipient };
+}
+
+/** Ed25519 signing pair written as PEM files (test-only, generated per run). */
+export function signingKeys(dir, name = 'signer') {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const priv = join(dir, `${name}.key.pem`); const pub = join(dir, `${name}.pub.pem`);
+  writeFileSync(priv, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
+  writeFileSync(pub, publicKey.export({ type: 'spki', format: 'pem' }));
+  return { privateKey, publicKey, priv, pub };
 }
 
 /**

@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 
 const RECIPIENT = /^age1[0-9a-z]{58}$/;
 
@@ -21,7 +22,25 @@ export const keyId = (recipient) => 'age:' + createHash('sha256').update(recipie
 export function encryptTo(outPath, recipients) {
   const args = recipients.flatMap((r) => ['-r', r]).concat(['-o', outPath]);
   const p = spawn('age', args, { stdio: ['pipe', 'ignore', 'pipe'] });
-  return { stdin: p.stdin, done: exitOf(p, 'age-encrypt') };
+  const done = exitOf(p, 'age-encrypt');
+  // The caller may fail before awaiting `done` (e.g. the dump fails): never leave an
+  // unhandled rejection that would mask the real cause (review core#193 B-3).
+  done.catch(() => {});
+  p.stdin.on('error', () => {}); // age exiting early surfaces through its exit code
+  return { stdin: p.stdin, done, kill: () => { if (p.exitCode === null) p.kill('SIGTERM'); } };
+}
+
+/** Encrypts a small file (manifest, verification record) to the same recipients. */
+export async function encryptFile(inPath, outPath, recipients) {
+  const enc = encryptTo(outPath, recipients);
+  await pipeline(createReadStream(inPath), enc.stdin);
+  await enc.done;
+}
+
+/** Decrypts a small file; fails closed with the age reason redacted. */
+export async function decryptFile(inPath, outPath, identityPath) {
+  const p = spawn('age', ['-d', '-i', identityPath, '-o', outPath, inPath], { stdio: ['ignore', 'ignore', 'pipe'] });
+  await exitOf(p, 'age-decrypt');
 }
 
 /** Spawns `age -d -i identity file`; returns { stdout, done }. */

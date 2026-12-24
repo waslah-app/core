@@ -17,6 +17,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { pipeline } from 'node:stream/promises';
 import { BackupFailure, BackupRefusal, sha256File } from '../crypto.mjs';
+import { assertSafeKey } from '../contract.mjs';
 
 export const PROFILES = Object.freeze({
   neon: { path_style: true, create_only: 'best-effort', versioning: false, lifecycle: false, worm: false, multi_region: false },
@@ -67,7 +68,8 @@ export function createS3Storage({ endpoint, region, bucket, accessKeyId, secretA
   if (bucket === 'uploads' && profile === 'neon') throw new BackupRefusal('bucket_not_approved', "Neon bucket 'uploads' is an application bucket, not a backup destination");
   const ep = new URL(endpoint);
   const request = ep.protocol === 'http:' ? httpRequest : httpsRequest;
-  const keyPath = (key) => `/${bucket}/${prefix}${key}`;
+  if (prefix && !(prefix.endsWith('/') && assertSafeKey(prefix.slice(0, -1)))) throw new BackupRefusal('invalid_key', 'prefix must be safe segments ending with /');
+  const keyPath = (key) => `/${bucket}/${prefix}${assertSafeKey(key)}`;
 
   function once(method, path, { query = {}, headers = {}, payloadHash = EMPTY_SHA256, bodyFile, sink } = {}) {
     const amzDate = now().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');

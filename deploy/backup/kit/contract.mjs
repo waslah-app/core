@@ -8,6 +8,10 @@
 //
 // The manifest carries no connection string, no key, no PII: only ids, hashes,
 // sizes, counts, versions and timestamps. validateManifest() refuses anything else.
+// It is stored ENCRYPTED (age) and authenticated by a signed seal (seal.mjs), because
+// table names and row counts are business metadata (review core#193 B-1, B-5).
+
+import { BackupRefusal } from './crypto.mjs';
 
 export const MANIFEST_FORMAT = 'wasla-backup-manifest/2';
 
@@ -32,6 +36,7 @@ export const PRODUCTS = Object.freeze(['core', 'market', 'move-pro', 'trust', 't
  *   get(key, destPath): Promise<void>
  *   head(key): Promise<{ bytes } | null>
  *   list(prefix): Promise<string[]>
+ *   Every key passes assertSafeKey() first.
  *   There is deliberately no delete(): retention is not approved (owner decision).
  */
 
@@ -76,10 +81,36 @@ export function validateManifest(m) {
   return errors;
 }
 
-/** Key layout inside a destination. Product/service first, so one bucket can hold all five, isolated by prefix. */
-export function objectKeys(m) {
-  const base = `${m.product}/${m.service}/${m.backup_id}`;
-  return { artefact: `${base}.dump.age`, manifest: `${base}.manifest.json` };
+/** Refuses a product outside the closed list BEFORE it is used anywhere (review core#193 B-2). */
+export function assertProduct(product) {
+  if (!PRODUCTS.includes(product)) throw new BackupRefusal('invalid_product', 'product must be one of ' + PRODUCTS.join(','));
+}
+
+const SEGMENT = /^[a-z0-9][a-z0-9._-]{0,127}$/;
+/**
+ * Refuses an object key that could escape its prefix on any destination: every
+ * '/'-separated segment must match [a-z0-9][a-z0-9._-]*, and '.', '..' and empty
+ * segments are refused. Storage adapters call this on every operation.
+ */
+export function assertSafeKey(key) {
+  const segs = String(key ?? '').split('/');
+  if (segs.length < 1 || segs.some((x) => x === '.' || x === '..' || !SEGMENT.test(x))) throw new BackupRefusal('invalid_key', 'unsafe object key');
+  return key;
+}
+
+/**
+ * Key layout inside a destination. Product/service first, so one bucket can hold all
+ * five, isolated by prefix (organisationally; credential isolation needs separate
+ * destinations — docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md).
+ *   <product>/<service>/<backup_id>.dump.age      encrypted dump
+ *   <product>/<service>/<backup_id>.manifest.age  encrypted manifest (review B-5)
+ *   <product>/<service>/<backup_id>.seal.json     signed seal over both ciphertexts (review B-1)
+ */
+export function objectKeys({ product, service, backup_id }) {
+  assertProduct(product);
+  if (!ID.test(service ?? '') || !ID.test(backup_id ?? '')) throw new BackupRefusal('invalid_key', 'service or backup id');
+  const base = `${product}/${service}/${backup_id}`;
+  return { base, artefact: `${base}.dump.age`, manifest: `${base}.manifest.age`, seal: `${base}.seal.json` };
 }
 
 /** Order-independent comparison of two inventories. Returns a list of differences. */

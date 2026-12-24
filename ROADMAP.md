@@ -5,6 +5,27 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup kit v2: review core#193 findings B-1..B-7 fixed (backup phase, PR A, cycle 2)
+
+- B-1 authenticity: new `deploy/backup/kit/seal.mjs`. Encrypt-then-sign: an Ed25519 seal (`wasla-backup-seal/1`,
+  `node:crypto`, no new dependency) over the sha256/bytes of the encrypted artefact and the encrypted manifest plus
+  kind/product/service/backup_id/created_at, written last. The verifier checks the signature against pinned public
+  keys (`RESTORE_TRUSTED_SIGNERS`, never from storage) before decrypting anything and before any CREATE DATABASE;
+  refusal reason `manifest_unauthenticated`. Signing key `BACKUP_SIGNING_KEY` is separate from storage credentials
+  and the age identity. The verification record is encrypted and sealed by the verifier's key, or not written.
+- B-2: `assertProduct()` first in `runBackup`/`verifyRestore`; `assertSafeKey()` in `contract.mjs` used by the
+  local and S3 adapters on every key (no `.`/`..`/empty segments, `[a-z0-9._-]`), and on the S3 prefix.
+- B-5: the manifest is stored as `.manifest.age` (same recipients); no table name, row count or version is in
+  plaintext at the destination. B-3: no unhandled rejection when the dump fails; the dump's error is reported.
+- B-4: file-snapshot restore streams to a temp file, validates every header (unsafe/duplicate names, truncation)
+  before writing, writes to a staging directory and publishes it with one rename.
+- B-6: non-local PostgreSQL requires `sslmode=verify-full|verify-ca` (`insecure_transport`); loopback/socket only
+  otherwise. B-7: a failed restore names the target it left (`target_left`); manual cleanup runbook in the README.
+- Tests: 18/18 (`node --test deploy/backup/kit/test/`, PostgreSQL 18 locally, three repeated runs); acceptance tests in
+  `test/review-193.test.mjs`; mutation check: disabling the signature check or the product check makes them fail.
+  `docs/governance/OPS_CI_GATES.md` notes `backup-kit` is not a required check (owner decision; no ruleset change).
+- Not done: freshness/anti-rollback ledger, key storage and rotation in practice, real TLS handshake, real Neon.
+
 ## 2026-12-24 — Backup kit v2: product-neutral contract, PostgreSQL first, synthetic proof (backup phase, PR A)
 
 - New `deploy/backup/kit/`: Backup Engine (`engine.mjs`), Database Adapters (`adapters/postgres.mjs`,
