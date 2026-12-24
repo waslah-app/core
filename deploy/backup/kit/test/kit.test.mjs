@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync, statSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ageKeys, seedSynthetic, signingKeys, startFakeS3, startPostgres } from './helpers.mjs';
+import { ageKeys, locatorKey, seedSynthetic, signingKeys, startFakeS3, startPostgres } from './helpers.mjs';
 import { createPostgresAdapter } from '../adapters/postgres.mjs';
 import { createFileSnapshotAdapter } from '../adapters/file-snapshot.mjs';
 import { createLocalStorage } from '../storage/local.mjs';
@@ -16,13 +16,14 @@ import { runBackup } from '../engine.mjs';
 import { verifyRestore } from '../verifier.mjs';
 import { findSecretish, objectKeys, validateManifest } from '../contract.mjs';
 
-let pg, src, keys, sk, s3, work;
+let pg, src, keys, sk, loc, s3, work;
 before(async () => {
   work = mkdtempSync(join(tmpdir(), 'wasla-kit-'));
   pg = startPostgres();
   src = seedSynthetic(pg);
   keys = ageKeys(work);
   sk = signingKeys(work);
+  loc = locatorKey(work);
   s3 = await startFakeS3();
 });
 after(async () => { await s3?.close(); pg?.stop(); rmSync(work, { recursive: true, force: true }); });
@@ -40,7 +41,7 @@ test('SigV4 matches the AWS documented S3 GET example', () => {
 
 test('PostgreSQL: backup to local + Neon-profile S3, restore from each into a NEW database, data identical', async () => {
   const storages = [local('site-a'), s3Store()];
-  const { manifest } = await runBackup({ product: 'market', service: 'wasla-market', sourceId: 'synthetic-pg', db: reader(), storages, recipients: keys.recipient, signingKey: sk.privateKey });
+  const { manifest } = await runBackup({ product: 'market', service: 'wasla-market', sourceId: 'synthetic-pg', db: reader(), storages, recipients: keys.recipient, signingKey: sk.privateKey, locatorKey: loc.key });
   assert.deepEqual(validateManifest(manifest), []);
   assert.equal(manifest.snapshot_consistent, true);
   assert.equal(manifest.source.migration_head, '0003_reviews');
@@ -51,12 +52,12 @@ test('PostgreSQL: backup to local + Neon-profile S3, restore from each into a NE
   assert.equal(manifest.storage_receipts[1].capabilities.worm, false);
   assert.equal(manifest.storage_receipts[1].capabilities.create_only, 'best-effort');
   // ciphertext, not a custom-format dump
-  const k = objectKeys(manifest);
+  const k = objectKeys(manifest, loc.key);
   const head = readFileSync(join(work, 'site-a', k.artefact)).subarray(0, 21).toString();
   assert.equal(head, 'age-encryption.org/v1');
   for (const storage of storages) {
     const db = fresh();
-    const r = await verifyRestore({ storage, product: 'market', service: 'wasla-market', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], db: reader(), target: { adminUrl: pg.admin, database: db } });
+    const r = await verifyRestore({ storage, product: 'market', service: 'wasla-market', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, db: reader(), target: { adminUrl: pg.admin, database: db } });
     assert.equal(r.result, 'match', JSON.stringify(r.differences));
     assert.equal(r.rows, 12003);
     // independent check outside the kit: spot values in the restored database
@@ -74,17 +75,17 @@ test('PostgreSQL: backup to local + Neon-profile S3, restore from each into a NE
 });
 
 test('data written after the snapshot is not in the backup, and the restore proves it', async () => {
-  const { manifest } = await runBackup({ product: 'core', service: 'wasla-core', sourceId: 'synthetic-pg', db: reader(), storages: [local('site-b')], recipients: keys.recipient, signingKey: sk.privateKey });
+  const { manifest } = await runBackup({ product: 'core', service: 'wasla-core', sourceId: 'synthetic-pg', db: reader(), storages: [local('site-b')], recipients: keys.recipient, signingKey: sk.privateKey, locatorKey: loc.key });
   pg.psql(src.db, "INSERT INTO shop.customer (id, handle) VALUES (999999, 'after-backup')");
   const db = fresh();
-  const r = await verifyRestore({ storage: local('site-b'), product: 'core', service: 'wasla-core', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], db: reader(), target: { adminUrl: pg.admin, database: db } });
+  const r = await verifyRestore({ storage: local('site-b'), product: 'core', service: 'wasla-core', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, db: reader(), target: { adminUrl: pg.admin, database: db } });
   assert.equal(r.result, 'match');
   assert.equal(pg.psql(db, 'SELECT count(*) FROM shop.customer WHERE id = 999999'), '0');
   pg.psql(src.db, 'DELETE FROM shop.customer WHERE id = 999999');
 });
 
 test('refusals: no recipient, malformed recipient, no destination, writer role, URL as source id', async () => {
-  const base = { product: 'trust', service: 'wasla-trust', sourceId: 'synthetic-pg', db: reader(), storages: [local('site-r')], recipients: keys.recipient, signingKey: sk.privateKey };
+  const base = { product: 'trust', service: 'wasla-trust', sourceId: 'synthetic-pg', db: reader(), storages: [local('site-r')], recipients: keys.recipient, signingKey: sk.privateKey, locatorKey: loc.key };
   await assert.rejects(runBackup({ ...base, recipients: '' }), /no_age_recipient/);
   await assert.rejects(runBackup({ ...base, recipients: 'age1notakey' }), /malformed_age_recipient/);
   await assert.rejects(runBackup({ ...base, storages: [] }), /no_backup_destination/);
@@ -100,16 +101,16 @@ test('the backup role really cannot write', () => {
 
 test('wrong restore key, corrupted artefact, existing target: each fails closed', async () => {
   const storage = local('site-c');
-  const { manifest } = await runBackup({ product: 'move-pro', service: 'wasla-move-pro', sourceId: 'synthetic-pg', db: reader(), storages: [storage], recipients: keys.recipient, signingKey: sk.privateKey });
+  const { manifest } = await runBackup({ product: 'move-pro', service: 'wasla-move-pro', sourceId: 'synthetic-pg', db: reader(), storages: [storage], recipients: keys.recipient, signingKey: sk.privateKey, locatorKey: loc.key });
   const other = ageKeys(mkdtempSync(join(work, 'other-')));
   const args = { storage, product: 'move-pro', service: 'wasla-move-pro', backupId: manifest.backup_id, db: reader() };
-  await assert.rejects(verifyRestore({ ...args, identityPath: other.identity, trustedSigners: [sk.publicKey], target: { adminUrl: pg.admin, database: fresh() } }), /age-decrypt|pg_restore/);
-  await assert.rejects(verifyRestore({ ...args, identityPath: keys.identity, trustedSigners: [sk.publicKey], target: { adminUrl: pg.admin, database: src.db } }), /target_exists/);
+  await assert.rejects(verifyRestore({ ...args, identityPath: other.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, target: { adminUrl: pg.admin, database: fresh() } }), /age-decrypt|pg_restore/);
+  await assert.rejects(verifyRestore({ ...args, identityPath: keys.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, target: { adminUrl: pg.admin, database: src.db } }), /target_exists/);
   // corrupt the stored ciphertext (simulated bit rot; files are 0444, so chmod first)
-  const p = join(work, 'site-c', objectKeys(manifest).artefact);
+  const p = join(work, 'site-c', objectKeys(manifest, loc.key).artefact);
   execFileSync('chmod', ['u+w', p]);
   const buf = readFileSync(p); buf[buf.length - 10] ^= 0xff; writeFileSync(p, buf);
-  await assert.rejects(verifyRestore({ ...args, identityPath: keys.identity, trustedSigners: [sk.publicKey], target: { adminUrl: pg.admin, database: fresh() } }), /integrity/);
+  await assert.rejects(verifyRestore({ ...args, identityPath: keys.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, target: { adminUrl: pg.admin, database: fresh() } }), /integrity/);
 });
 
 test('create-only: a second write to the same key is refused (local atomic, S3 best-effort)', async () => {
@@ -146,7 +147,7 @@ test('S3 faults: throttling is retried, then fails; network drop; quota; auth; c
   s3.faults.failAuth = false;
   await assert.rejects(s3Store({ secretAccessKey: 'wrong' }).put('t/badsig', f), /storage_auth/);
   s3.faults.corruptGet = true;
-  await assert.rejects(runBackup({ product: 'market', service: 'wasla-market', sourceId: 'synthetic-pg', db: reader(), storages: [s3Store()], recipients: keys.recipient, signingKey: sk.privateKey }), /readback/);
+  await assert.rejects(runBackup({ product: 'market', service: 'wasla-market', sourceId: 'synthetic-pg', db: reader(), storages: [s3Store()], recipients: keys.recipient, signingKey: sk.privateKey, locatorKey: loc.key }), /readback/);
   s3.faults.corruptGet = false;
 });
 
@@ -156,29 +157,30 @@ test('engine-neutral: Tools-style file snapshot backs up and restores through th
   writeFileSync(join(dir, 'audit.log'), '{"seq":1,"head":"abc"}\n{"seq":2,"head":"def"}\n');
   const db = createFileSnapshotAdapter({ files: [join(dir, 'plane.json'), join(dir, 'audit.log')] });
   const storage = local('site-t');
-  const { manifest } = await runBackup({ product: 'tools', service: 'wasla-tools', sourceId: 'synthetic-state', db, storages: [storage], recipients: keys.recipient, signingKey: sk.privateKey });
+  const { manifest } = await runBackup({ product: 'tools', service: 'wasla-tools', sourceId: 'synthetic-state', db, storages: [storage], recipients: keys.recipient, signingKey: sk.privateKey, locatorKey: loc.key });
   assert.equal(manifest.source.engine, 'file-snapshot');
   assert.equal(manifest.snapshot_consistent, false, 'a file copy is not claimed to be a consistent snapshot');
   const target = join(work, 'tools-restored');
-  const r = await verifyRestore({ storage, product: 'tools', service: 'wasla-tools', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], db, target: { directory: target } });
+  const r = await verifyRestore({ storage, product: 'tools', service: 'wasla-tools', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, db, target: { directory: target } });
   assert.equal(r.result, 'match');
   assert.equal(readFileSync(join(target, 'audit.log'), 'utf8'), readFileSync(join(dir, 'audit.log'), 'utf8'));
 });
 
 test('verification record is create-only next to the backup', async () => {
   const storage = local('site-v');
-  const { manifest } = await runBackup({ product: 'trust', service: 'wasla-trust', sourceId: 'synthetic-pg', db: reader(), storages: [storage], recipients: keys.recipient, signingKey: sk.privateKey });
-  await verifyRestore({ storage, product: 'trust', service: 'wasla-trust', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], db: reader(), target: { adminUrl: pg.admin, database: fresh() }, writeResult: true, recordSigningKey: sk.privateKey, recordRecipients: keys.recipient });
-  const listed = await storage.list('trust/wasla-trust/');
-  assert.equal(listed.filter((k) => k.includes('.verify-')).length, 2, 'encrypted record + its seal');
-  const rec = listed.find((k) => k.endsWith('.age') && k.includes('.verify-'));
-  assert.equal(readFileSync(join(work, 'site-v', rec)).subarray(0, 21).toString(), 'age-encryption.org/v1');
+  const { manifest } = await runBackup({ product: 'trust', service: 'wasla-trust', sourceId: 'synthetic-pg', db: reader(), storages: [storage], recipients: keys.recipient, signingKey: sk.privateKey, locatorKey: loc.key });
+  const before = new Set(await storage.list(''));
+  const r = await verifyRestore({ storage, product: 'trust', service: 'wasla-trust', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, db: reader(), target: { adminUrl: pg.admin, database: fresh() }, writeResult: true, recordSigningKey: sk.privateKey, recordRecipients: keys.recipient });
+  const added = (await storage.list('')).filter((k) => !before.has(k));
+  const rk = objectKeys(manifest, loc.key).record(r.record_nonce);
+  assert.deepEqual(added.sort(), [rk.record, rk.seal].sort(), 'encrypted record + its seal, under opaque names');
+  assert.equal(readFileSync(join(work, 'site-v', rk.record)).subarray(0, 21).toString(), 'age-encryption.org/v1');
   // no record when it cannot be signed
-  await assert.rejects(verifyRestore({ storage, product: 'trust', service: 'wasla-trust', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], db: reader(), target: { adminUrl: pg.admin, database: fresh() }, writeResult: true, recordRecipients: keys.recipient }), /no_signing_key/);
+  await assert.rejects(verifyRestore({ storage, product: 'trust', service: 'wasla-trust', backupId: manifest.backup_id, identityPath: keys.identity, trustedSigners: [sk.publicKey], locatorKey: loc.key, db: reader(), target: { adminUrl: pg.admin, database: fresh() }, writeResult: true, recordRecipients: keys.recipient }), /no_signing_key/);
 });
 
 test('CLI: backup then verify by environment only; output carries no connection string', () => {
-  const env = { ...process.env, BACKUP_PRODUCT: 'trust', BACKUP_SERVICE: 'wasla-trust', BACKUP_SOURCE_ID: 'synthetic-pg', BACKUP_SOURCE_DATABASE_URL: src.readerUrl, BACKUP_MIGRATION_QUERY: MIG, BACKUP_AGE_RECIPIENTS: keys.recipient, BACKUP_STORAGE_DESTINATIONS: 'local', BACKUP_STORAGE_LOCAL_ROOT: join(work, 'cli-store'), BACKUP_SIGNING_KEY: sk.priv, RESTORE_TRUSTED_SIGNERS: sk.pub, RESTORE_AGE_IDENTITY: keys.identity, RESTORE_ADMIN_DATABASE_URL: pg.admin, RESTORE_TARGET_DATABASE: fresh(), RESTORE_FROM: 'local' };
+  const env = { ...process.env, BACKUP_PRODUCT: 'trust', BACKUP_SERVICE: 'wasla-trust', BACKUP_SOURCE_ID: 'synthetic-pg', BACKUP_SOURCE_DATABASE_URL: src.readerUrl, BACKUP_MIGRATION_QUERY: MIG, BACKUP_AGE_RECIPIENTS: keys.recipient, BACKUP_STORAGE_DESTINATIONS: 'local', BACKUP_STORAGE_LOCAL_ROOT: join(work, 'cli-store'), BACKUP_SIGNING_KEY: sk.priv, BACKUP_LOCATOR_KEY: loc.path, RESTORE_TRUSTED_SIGNERS: sk.pub, RESTORE_AGE_IDENTITY: keys.identity, RESTORE_ADMIN_DATABASE_URL: pg.admin, RESTORE_TARGET_DATABASE: fresh(), RESTORE_FROM: 'local' };
   const cli = fileURLToPath(new URL('../cli.mjs', import.meta.url));
   const b = spawnSync(process.execPath, [cli, 'backup'], { env, encoding: 'utf8' });
   assert.equal(b.status, 0, b.stderr);

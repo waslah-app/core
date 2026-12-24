@@ -4,14 +4,15 @@
 //   -> read each copy back and compare sha256 -> manifest with receipts
 //   -> manifest encrypted with age (B-5) -> seal over both ciphertexts signed with
 //   Ed25519 (B-1, seal.mjs) -> put manifest, then the seal LAST: a backup without a
-//   seal is incomplete and the verifier refuses it.
+//   seal is incomplete and the verifier refuses it. Object names are opaque HMACs
+//   (contract.mjs objectKeys); the seal holds only names, hashes and sizes.
 // Fail-closed: any destination failing fails the run (exit 1) — what already
 // landed stays (no delete exists), and the run's report names it.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { MANIFEST_FORMAT, assertProduct, objectKeys, validateManifest } from './contract.mjs';
+import { MANIFEST_FORMAT, assertLocatorKey, assertProduct, objectKeys, validateManifest } from './contract.mjs';
 import { BackupFailure, BackupRefusal, encryptFile, encryptTo, keyId, parseRecipients, sha256File } from './crypto.mjs';
 import { makeSeal } from './seal.mjs';
 
@@ -27,18 +28,19 @@ async function putEverywhere(storages, key, file, expect, work, log) {
     rmSync(back, { force: true });
     if (again.sha256 !== expect.sha256 || again.bytes !== expect.bytes) throw new BackupFailure('readback', `destination ${s.id} returned different bytes`);
     receipts.push({ destination: s.id, capabilities: s.capabilities, key: r.key, bytes: r.bytes, etag: r.etag ?? null, stored_at: r.stored_at, readback_sha256_match: true });
-    log('stored', { destination: s.id, key: r.key });
+    log('stored', { destination: s.id });
   }
   return receipts;
 }
 
-export async function runBackup({ product, service, sourceId, db, storages, recipients, signingKey, log = () => {}, now = () => new Date() }) {
+export async function runBackup({ product, service, sourceId, db, storages, recipients, signingKey, locatorKey, log = () => {}, now = () => new Date() }) {
   assertProduct(product); // before anything uses it (B-2)
   if (!ID.test(service ?? '')) throw new BackupRefusal('invalid_service', 'service id');
   if (!ID.test(sourceId ?? '')) throw new BackupRefusal('invalid_source_id', 'source id must be a short non-secret id, never a URL');
   if (!Array.isArray(storages) || storages.length === 0) throw new BackupRefusal('no_backup_destination', 'at least one storage destination is required');
   const rcpts = parseRecipients(recipients);
   if (!signingKey || signingKey.asymmetricKeyType !== 'ed25519') throw new BackupRefusal('no_signing_key', 'an Ed25519 signing key is required: an unsigned backup cannot be authenticated');
+  assertLocatorKey(locatorKey);
   const started = now();
   const stamp = started.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const backup_id = `${service}-${stamp.toLowerCase()}-${randomBytes(3).toString("hex")}`;
@@ -60,7 +62,7 @@ export async function runBackup({ product, service, sourceId, db, storages, reci
     if (ct.bytes === 0) throw new BackupFailure('encrypt', 'empty ciphertext');
     const dumpedAt = now();
 
-    const keys = objectKeys({ product, service, backup_id });
+    const keys = objectKeys({ product, service, backup_id }, locatorKey);
     const receipts = await putEverywhere(storages, keys.artefact, artefact, ct, work, log);
 
     const manifest = {
@@ -83,7 +85,7 @@ export async function runBackup({ product, service, sourceId, db, storages, reci
     rmSync(mf, { force: true });
     const mct = await sha256File(mfAge);
     await putEverywhere(storages, keys.manifest, mfAge, mct, work, log);
-    const seal = makeSeal({ kind: 'backup', product, service, backup_id, created_at: manifest.created_at, objects: { artefact: { key: keys.artefact, ...ct }, manifest: { key: keys.manifest, ...mct } } }, signingKey);
+    const seal = makeSeal({ artefact: { name: keys.artefact, ...ct }, manifest: { name: keys.manifest, ...mct } }, signingKey);
     const sf = join(work, 'seal.json');
     writeFileSync(sf, JSON.stringify(seal, null, 1));
     const sct = await sha256File(sf);

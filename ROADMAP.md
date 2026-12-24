@@ -5,6 +5,23 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup kit v2: opaque seal and object names (review core#193, B-5 gap)
+
+- Encryption stays mandatory for every product (artefact, manifest, verification record); no plaintext mode.
+- Object names are flat `HMAC-SHA256(BACKUP_LOCATOR_KEY, [locator/1, role, product, service, backup_id, extra])` hex;
+  the locator key is a new >=32-byte file needed by backup and verify, not a decryption key. No directories.
+- Seal v2 (`seal.mjs`): `{v:2, objects:{role:{name,sha256,bytes}}, signature}` only — no product, service, backup id,
+  time, kind or signer id. Signature over `wasla-backup-seal/2` + canonical `{objects, v}`; strict shape; every pinned
+  key is tried. Identity is bound by names: the verifier recomputes them and requires equality, so another backup's
+  seal, a verification-record seal or swapped objects are refused. Both ciphertext hashes are now checked before any
+  decryption (the artefact check moved ahead of the manifest decrypt). Verification records use roles
+  `record`/`record-seal` with a random 128-bit nonce; local temp names no longer carry pid/time.
+- Tests: 19 (`kit.test.mjs` 11, `review-193.test.mjs` 8). New: seal field edits, swapped artefact/manifest/seal,
+  record seal as backup seal, wrong/missing/short locator key — refused before decryption with no new database; B-5
+  now checks every name and the full seal shape across three products. Mutations caught: name check removed in
+  `openSeal`, artefact hash check removed, plaintext names.
+- Not done: freshness (no external ledger; recency is NOT guaranteed), size padding, locator-key rotation.
+
 ## 2026-12-24 — Backup kit v2 enforced through a required check (review core#193 update, GOV-1)
 
 - The `Backup kit v2 (synthetic, PG 17/18)` jobs are not required status checks, so a red kit would not block a

@@ -9,8 +9,12 @@
 // The manifest carries no connection string, no key, no PII: only ids, hashes,
 // sizes, counts, versions and timestamps. validateManifest() refuses anything else.
 // It is stored ENCRYPTED (age) and authenticated by a signed seal (seal.mjs), because
-// table names and row counts are business metadata (review core#193 B-1, B-5).
+// table names and row counts are business metadata (review core#193 B-1, B-5). Encryption of
+// the manifest, the inventory and verification records is mandatory for every product: there
+// is no plaintext mode. Object names are opaque (objectKeys below).
 
+import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { BackupRefusal } from './crypto.mjs';
 
 export const MANIFEST_FORMAT = 'wasla-backup-manifest/2';
@@ -99,18 +103,38 @@ export function assertSafeKey(key) {
 }
 
 /**
- * Key layout inside a destination. Product/service first, so one bucket can hold all
- * five, isolated by prefix (organisationally; credential isolation needs separate
- * destinations — docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md).
- *   <product>/<service>/<backup_id>.dump.age      encrypted dump
- *   <product>/<service>/<backup_id>.manifest.age  encrypted manifest (review B-5)
- *   <product>/<service>/<backup_id>.seal.json     signed seal over both ciphertexts (review B-1)
+ * Opaque key layout (review core#193 B-5 follow-up). Every object of every product sits
+ * flat at the destination root (after the adapter's configured prefix) under a name that is
+ *   HMAC-SHA256(locator key, ["wasla-backup-locator/1", role, product, service, backup_id, extra])
+ * in lowercase hex. Without the locator key the provider cannot tell which product, service
+ * or backup an object belongs to, nor which objects belong together; the name is still
+ * recomputable by an engine/verifier that holds the key and is asked for a given backup.
+ * Roles: artefact, manifest, seal; record + record-seal (with a random nonce) for verification
+ * records. The locator key is a separate secret (BACKUP_LOCATOR_KEY), not a decryption key.
+ * Isolation between products is therefore by credential/destination, not by prefix
+ * (docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md).
  */
-export function objectKeys({ product, service, backup_id }) {
+export function objectKeys({ product, service, backup_id }, locatorKey) {
   assertProduct(product);
   if (!ID.test(service ?? '') || !ID.test(backup_id ?? '')) throw new BackupRefusal('invalid_key', 'service or backup id');
-  const base = `${product}/${service}/${backup_id}`;
-  return { base, artefact: `${base}.dump.age`, manifest: `${base}.manifest.age`, seal: `${base}.seal.json` };
+  assertLocatorKey(locatorKey);
+  const name = (role, extra = '') => createHmac('sha256', locatorKey).update(JSON.stringify(['wasla-backup-locator/1', role, product, service, backup_id, extra])).digest('hex');
+  return {
+    artefact: name('artefact'), manifest: name('manifest'), seal: name('seal'),
+    record: (nonce) => { if (!/^[0-9a-f]{32}$/.test(nonce)) throw new BackupRefusal('invalid_key', 'record nonce'); return { record: name('record', nonce), seal: name('record-seal', nonce) }; },
+  };
+}
+
+export const LOCATOR_MIN_BYTES = 32;
+export function assertLocatorKey(k) {
+  if (!Buffer.isBuffer(k) || k.length < LOCATOR_MIN_BYTES) throw new BackupRefusal('no_locator_key', `a locator key of at least ${LOCATOR_MIN_BYTES} bytes is required (opaque object names)`);
+}
+/** Reads the locator key from a file path (raw bytes, at least 32). The value is never logged. */
+export function loadLocatorKey(path) {
+  if (!path) throw new BackupRefusal('no_locator_key', 'BACKUP_LOCATOR_KEY (path) is required');
+  let k; try { k = readFileSync(path); } catch { throw new BackupRefusal('no_locator_key', 'locator key file unreadable'); }
+  assertLocatorKey(k);
+  return k;
 }
 
 /** Order-independent comparison of two inventories. Returns a list of differences. */

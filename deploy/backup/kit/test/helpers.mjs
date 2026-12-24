@@ -3,7 +3,7 @@
 // verifies SigV4. The fake is a simulation of the documented API, not evidence
 // about Neon itself: no Neon request is made by any test.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash, createHmac, generateKeyPairSync } from 'node:crypto';
+import { createHash, createHmac, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -56,6 +56,13 @@ export function ageKeys(dir) {
   execFileSync('age-keygen', ['-o', id], { stdio: 'ignore' });
   const recipient = execFileSync('age-keygen', ['-y', id]).toString().trim();
   return { identity: id, recipient };
+}
+
+/** Locator key (HMAC key for opaque object names), test-only, generated per run. */
+export function locatorKey(dir, name = 'locator') {
+  const key = randomBytes(32); const path = join(dir, `${name}.key`);
+  writeFileSync(path, key, { mode: 0o600 });
+  return { key, path };
 }
 
 /** Ed25519 signing pair written as PEM files (test-only, generated per run). */

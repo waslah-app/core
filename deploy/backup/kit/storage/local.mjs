@@ -4,6 +4,7 @@
 // Published files are 0444. There is no delete.
 import { copyFileSync, chmodSync, existsSync, linkSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { BackupRefusal } from '../crypto.mjs';
 import { assertSafeKey } from '../contract.mjs';
 
@@ -23,7 +24,7 @@ export function createLocalStorage({ root, id = 'local' }) {
       const dest = pathOf(key);
       mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
       if (existsSync(dest)) throw new BackupRefusal('already_exists_write_once', `object ${key} exists and is never replaced`);
-      const tmp = `${dest}.tmp-${process.pid}-${Date.now()}`;
+      const tmp = `${dest}.tmp-${randomBytes(8).toString('hex')}`; // no pid/time in names
       copyFileSync(file, tmp);
       chmodSync(tmp, 0o444);
       try { linkSync(tmp, dest); }
