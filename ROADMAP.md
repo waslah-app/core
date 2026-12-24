@@ -12,8 +12,11 @@
   `outbound-proxy` on `127.0.0.2:443`. The earlier rerun that passed ran on a runner without it.
 - The job now lists listeners on 80/443, fails naming the holder if one is on the wildcard address, and otherwise
   picks the first free alias in `127.0.0.2`…`127.0.0.50` (`CORE_EDGE_ADDR`). Ports stay 80/443; TLS and every
-  assertion are unchanged (`docs/governance/CI_JOB_ISOLATION.md`, addendum). Selection logic tested locally against
-  four listener tables (alias held, wildcard v4, none, wildcard v6).
+  assertion are unchanged (`docs/governance/CI_JOB_ISOLATION.md`, addendum).
+- Review core#192 cycle 2 (N1–N3): the selection moved to `.github/ci/edge-addr.sh` with a saved test
+  `.github/ci/edge-addr.test.sh` (10 cases, run in the job before the choice and locally); the census fails closed
+  (`ss` error or an empty socket table stops the job); the chosen alias goes to the step summary; after
+  `compose up`, `docker compose port proxy 443` must equal `$CORE_EDGE_ADDR:443`.
 - CI only: no code, contract, schema or deployment change; `deploy/compose.yaml` defaults unchanged.
 
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
