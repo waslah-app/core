@@ -57,8 +57,8 @@ jobs:
           # only through a CORE PR that moves the pin. To move them:
           # docs/governance/CONSUMER_PINS.md.
           PIN_market=de43a22eabd822de8be7f30f4623512f4c702779 # consumer-pin: market
-          PIN_move_pro=abb4134fbe1b82528a8b262799b5a8384c230ebb # consumer-pin: move-pro
-          PIN_trust=92adfdf54c44bd9b3e24c5fc4428ccc080c9b428 # consumer-pin: trust
+          PIN_move_pro=283939408237e5413601c9416c08ece53bfe8be0 # consumer-pin: move-pro
+          PIN_trust=df4d00e2cd3751bfeff2a84d5c2e410d5a24316f # consumer-pin: trust
           PIN_tools=3225f56479696eb539df6056824ffab9502c28bd # consumer-pin: tools
           for name in market move-pro trust tools; do
             var="PIN_${name//-/_}"

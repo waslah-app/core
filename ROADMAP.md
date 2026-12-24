@@ -5,6 +5,20 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Move Pro and Trust consumer pins to post-#107 / post-#120 main (F-07)
+
+- `node scripts/consumer-pins.mjs --update move-pro trust`: move-pro `abb4134f` → `28393940` (move-pro #107: CI clones
+  `waslah-app/core` instead of the old `uxxxug/wasla-core` slug) and trust `92adfdf5` → `df4d00e2` (trust #120: dated
+  execution-state notice and W6/W7 plans). `git diff --name-only` on both ranges lists only `.github/workflows/ci.yml`
+  (Move Pro) and documentation; nothing under `docs/contracts/`, `schemas/`, `migrations/` or `supabase/`, so the
+  contract surface Core reads did not change. Market stays at `de43a22e` here; core#191 moves it separately and
+  touches only the Market lines. Tools (`3225f564`) is current.
+- Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` was not run locally
+  (it needs Node 26; the sandbox has Node 20). The required `Contract registry (cross-repository)` check on this PR
+  is the evidence.
+- Configuration only: no code, contract, schema or deployment change.
+- Trust will move again after the F-2 PRs (trust#121 and its step 2) merge. That is a later pin PR.
+
 ## 2026-12-24 — Host-bundle edge on a chosen loopback alias (runs 51459860829, 51506826235)
 
 - `main` CI run 51459860829 (`339bfa74`) failed in `Independent host bundle`: `127.0.0.2:443 address already in
