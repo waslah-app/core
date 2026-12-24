@@ -5,6 +5,18 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Market consumer pin to the post-#125 main (F-07)
+
+- `node scripts/consumer-pins.mjs --update market`: market `de43a22e` → `4a2c7f1c`, taking in market #124 (measured
+  BASELINE on `de43a22e`, CLM-0846) and #125 (concurrent review submissions answer 409, never 422; R-124-1,
+  CLM-0847). `git diff --name-only de43a22e 4a2c7f1c` lists nothing under `docs/contracts/`, `packages/core-client`
+  or `scripts/ci/core-e2e/`, so the contract surface Core reads did not change. Move Pro (`abb4134f`), Trust
+  (`92adfdf5`) and Tools (`3225f564`) are current.
+- Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` was not run locally
+  (it needs Node 26; the sandbox has Node 20) — the required `Contract registry (cross-repository)` check on this PR
+  is the evidence.
+- Configuration only: no code, contract, schema or deployment change.
+
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
 
 - `node scripts/consumer-pins.mjs --update market` and `--update move-pro`: market `20173e25` → `de43a22e`, taking
