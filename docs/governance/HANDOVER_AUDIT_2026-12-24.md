@@ -104,3 +104,17 @@ No active operational secret identified. No value was printed, rotated or delete
 Production deployment, real backup destinations, real restores, RPO/RTO, provider (SMS/Email/KYC) delivery,
 KVM in production, WORM storage: all NOT VERIFIED. No database, Supabase project, Render or CasaOS host
 was contacted.
+
+## 9. Addendum (2026-12-24, after the first merges)
+
+| PR | Approved head | Merge commit | main after merge | Check |
+|---|---|---|---|---|
+| core#192 | `2adc0aa0` (skyosv10-art) | `246463ea` | core `246463ea` | tree equals PR head; 23/23 checks on the head |
+| move-pro#107 | `1cfc7d5d` (skyosv10-art) | `28393940` | move-pro `28393940` | tree equals PR head; 14/14 checks on the head |
+| trust#120 | `83078429` (skyosv10-art) | `df4d00e2` | trust `df4d00e2` | tree equals PR head; 9/9 checks on the head |
+
+All three were merged with `--match-head-commit`, with 0 unresolved threads and the approval on the merged head.
+F-1 is closed by move-pro#107. **F-2: owner decision (2026-12-24)**: `waslah-app/move-pro` is the canonical
+source of Move Pro migrations; `uxxxug/waslah-move` is a read-only historical archive and not a CI source.
+The Trust CI change follows in its own PR, with a behavioural test. core#191 and this PR were updated to
+`246463ea` and need fresh reviews.

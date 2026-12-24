@@ -7,7 +7,8 @@ Owner directive summary: `DIRECTIVE.md` held by the orchestrator (owner message
 
 ## Status notice (2026-12-24) — handover re-measurement
 
-Core `main` is now `823635139f45238f7237b9514939077a60de291d` (merge of core#195, measured 2026-12-24).
+Core `main` is now `823635139f45238f7237b9514939077a60de291d` (merge of core#195, measured 2026-12-24); later the
+same day `246463ea7c5ba1a17ac0b70e62c4537ecde2558c` (merge of core#192, see audit §9).
 The 2026-12-21 notice below still applies. A fresh, independent handover audit of all five repositories
 (heads, PRs, branches, rulesets, secret scan, owner decisions in code) is in
 `docs/governance/HANDOVER_AUDIT_2026-12-24.md`. Open in Core at that time: core#192 (CI, updated to main,

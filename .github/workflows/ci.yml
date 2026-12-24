@@ -294,6 +294,28 @@ jobs:
           # Throwaway restore key for this run only; the backup job receives the
           # public half, the drill below holds the private half.
           age-keygen -o "$RUNNER_TEMP/restore.key" 2>/dev/null
+          # The edge's loopback alias is chosen, not assumed: since 2026-12-23 the runner's own
+          # `outbound-proxy` listens on 127.0.0.2:443 (run 51506826235). Take the first alias
+          # with no listener on 80/443 there and none on the wildcard address; the ports stay.
+          # Fail closed (review core#192 N1): a census that errors, or a socket table with no
+          # listener at all (a runner always has some), is not evidence that 80/443 are free.
+          bash .github/ci/edge-addr.test.sh
+          if ! sudo ss -Htlnp '( sport = :80 or sport = :443 )' > "$RUNNER_TEMP/edge-ports.txt"; then
+            echo "::error title=Listener census failed::ss could not list listeners; refusing to choose an edge address"; exit 1
+          fi
+          cat "$RUNNER_TEMP/edge-ports.txt"
+          if [ -z "$(sudo ss -Htln)" ]; then
+            echo "::error title=Listener census failed::ss returned no listener at all; the census is not trusted"; exit 1
+          fi
+          set +e; edge="$(bash .github/ci/edge-addr.sh "$RUNNER_TEMP/edge-ports.txt")"; rc=$?; set -e
+          case "$rc" in
+            0) ;;
+            3) echo "::error title=Edge port held::a wildcard listener holds 80/443 on this runner (listed above); no loopback alias can serve the edge"; exit 1 ;;
+            4) echo "::error title=Edge port held::no free loopback alias for 80/443"; exit 1 ;;
+            *) echo "::error title=Listener census failed::edge-addr.sh exit $rc"; exit 1 ;;
+          esac
+          echo "Edge published on \`$edge\` (80/443); listeners on 80/443 before compose up: $(wc -l < "$RUNNER_TEMP/edge-ports.txt")" >> "$GITHUB_STEP_SUMMARY"
+          echo "CORE_EDGE_ADDR=$edge" | tee -a "$GITHUB_ENV"
           {
             echo "CORE_BACKUP_AGE_RECIPIENT=$(age-keygen -y "$RUNNER_TEMP/restore.key")"
             echo "CORE_DOMAIN=localhost"
@@ -303,10 +325,10 @@ jobs:
             echo "CORE_PG_SHARED_BUFFERS=128MB"
             echo "CORE_BACKUP_DIR=./backups"
             # Runner hosts are shared, and 80/443 on the wildcard address are
-            # not ours to assume. Publish the edge on a loopback alias belonging
-            # to this job alone — same ports, same TLS, no collision.
-            echo "CORE_HTTP_BIND=127.0.0.2"
-            echo "CORE_HTTPS_BIND=127.0.0.2"
+            # not ours to assume. Publish the edge on the loopback alias chosen
+            # above, free for this job alone — same ports, same TLS, no collision.
+            echo "CORE_HTTP_BIND=$edge"
+            echo "CORE_HTTPS_BIND=$edge"
           } > deploy/ci.env
 
       - name: Base image from mirror.gcr.io by digest (Docker Hub outage, temporary)
@@ -333,7 +355,13 @@ jobs:
         run: |
           docker compose -f deploy/compose.yaml -f .github/ci/compose.mirror.yaml --env-file deploy/ci.env up -d --build
           for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8080/ready >/dev/null 2>&1 && break; sleep 2; done
-          for i in $(seq 1 60); do curl -fsSk --resolve localhost:443:127.0.0.2 https://localhost/health >/dev/null 2>&1 && break; sleep 2; done
+          for i in $(seq 1 60); do curl -fsSk --resolve "localhost:443:$CORE_EDGE_ADDR" https://localhost/health >/dev/null 2>&1 && break; sleep 2; done
+          # Review core#192 N2: prove the edge is the one on the chosen alias, not another listener.
+          bound="$(docker compose -f deploy/compose.yaml -f .github/ci/compose.mirror.yaml --env-file deploy/ci.env port proxy 443)"
+          echo "proxy (edge) 443 published on: $bound"
+          if [ "$bound" != "$CORE_EDGE_ADDR:443" ]; then
+            echo "::error title=Edge address mismatch::edge 443 is published on '$bound', expected $CORE_EDGE_ADDR:443"; exit 1
+          fi
 
       - name: Migrations applied, both processes on postgres
         run: |
@@ -369,9 +397,9 @@ jobs:
 
       - name: TLS edge exposes the API and hides probes
         run: |
-          curl -fsSk --resolve localhost:443:127.0.0.2 https://localhost/health
-          test "$(curl -sk --resolve localhost:443:127.0.0.2 -o /dev/null -w '%{http_code}' https://localhost/ready)" = 404
-          test "$(curl -sk --resolve localhost:443:127.0.0.2 -o /dev/null -w '%{http_code}' https://localhost/metrics)" = 404
+          curl -fsSk --resolve "localhost:443:$CORE_EDGE_ADDR" https://localhost/health
+          test "$(curl -sk --resolve "localhost:443:$CORE_EDGE_ADDR" -o /dev/null -w '%{http_code}' https://localhost/ready)" = 404
+          test "$(curl -sk --resolve "localhost:443:$CORE_EDGE_ADDR" -o /dev/null -w '%{http_code}' https://localhost/metrics)" = 404
 
       - name: Write a row, restart API and relay, restart the database
         run: |
