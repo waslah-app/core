@@ -1,5 +1,7 @@
 # Backup, restore and disaster recovery — multi-site design (2026-12-12)
 
+> **2026-12-24:** the product-neutral successor (manifest v2, all five products, Neon as first destination) is ADR 0040 (`docs/adr/0040-product-neutral-backup-contract.md`) with `deploy/backup/kit/` (PR #193, APPROVED on head 15aadcda, UNMERGED; synthetic evidence PARTIALLY VERIFIED — not on main yet). This document and `deploy/backup/*.sh` (manifest v1) stay in force until v2 is proved on a real source; nothing here is withdrawn.
+
 Owner decisions this follows: hosting is a project-owned local server (D-1); backup and DR are
 **multi-site**; no document may claim an off-site copy before one is proven. Status labels are
 VERIFIED / PARTIALLY VERIFIED / NOT VERIFIED / BLOCKED, each with its evidence.
