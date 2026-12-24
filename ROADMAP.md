@@ -5,14 +5,16 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
-## 2026-12-24 — Host-bundle job names whoever holds 80/443 (run 51459860829)
+## 2026-12-24 — Host-bundle edge on a chosen loopback alias (runs 51459860829, 51506826235)
 
 - `main` CI run 51459860829 (`339bfa74`) failed in `Independent host bundle`: `127.0.0.2:443 address already in
-  use` on the first `compose up` of a fresh runner. Rerun of the failed job on the same SHA: success. Cause NOT
-  VERIFIED; a wildcard `:443` listener on the runner is the leading inference.
-- New step before `Build and start` records `ss -tlnp` for 80/443 and fails with the holder's name if a listener
-  covers `127.0.0.2`. Ports, TLS and assertions are unchanged (`docs/governance/CI_JOB_ISOLATION.md`, addendum).
-- CI only: no code, contract, schema or deployment change.
+  use`. A listener census before `compose up` (run 51506826235) named the holder: the runner's own
+  `outbound-proxy` on `127.0.0.2:443`. The earlier rerun that passed ran on a runner without it.
+- The job now lists listeners on 80/443, fails naming the holder if one is on the wildcard address, and otherwise
+  picks the first free alias in `127.0.0.2`…`127.0.0.50` (`CORE_EDGE_ADDR`). Ports stay 80/443; TLS and every
+  assertion are unchanged (`docs/governance/CI_JOB_ISOLATION.md`, addendum). Selection logic tested locally against
+  four listener tables (alias held, wildcard v4, none, wildcard v6).
+- CI only: no code, contract, schema or deployment change; `deploy/compose.yaml` defaults unchanged.
 
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
 

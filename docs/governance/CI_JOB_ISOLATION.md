@@ -52,13 +52,17 @@ onto the same database, the backup restores into a scratch database with equal
 row counts, and the first organization and MARKET credential are created. What
 changed is only which host address the edge is published on.
 
-## Addendum 2026-12-24 — a holder on the runner itself
+## Addendum 2026-12-24 — the runner now holds 127.0.0.2:443 itself
 
 Run 51459860829 (push, `339bfa74`) failed on its first `compose up` with
-`127.0.0.2:443 address already in use`, on a fresh runner and with no second run of
-the same commit in flight; the rerun of the same job passed. The concurrency group
-does not explain it. A listener on the wildcard address `:443` blocks `127.0.0.2:443`
-too, so the loopback alias cannot help against it. The job now lists every listener
-on 80/443 before `compose up` and, if one covers `127.0.0.2`, fails naming the
-process. The rule above is unchanged: the port stays 443, and a held port is a host
-problem to report, not a parameter to change.
+`127.0.0.2:443 address already in use`, on a fresh runner with no second run of
+the same commit in flight; a rerun passed. Listing the listeners before
+`compose up` (run 51506826235) named the holder: the runner's own
+`outbound-proxy` (`LISTEN 127.0.0.2:443`). The alias was never ours to assume.
+
+The rule stands — same ports, same TLS, same assertions — but the address is now
+chosen, not fixed: the `container` job lists every listener on 80/443, fails with
+the holder's name if one is on the wildcard address (no alias can help then), and
+otherwise takes the first alias in `127.0.0.2`…`127.0.0.50` with nothing on 80 or
+443. It exports it as `CORE_EDGE_ADDR`, feeds it to `CORE_HTTP_BIND` /
+`CORE_HTTPS_BIND`, and every `curl --resolve localhost:443:…` uses it.
