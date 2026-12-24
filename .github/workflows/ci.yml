@@ -499,6 +499,40 @@ jobs:
             ${{ runner.temp }}/dr-drill/logs/
           if-no-files-found: error
 
+  backup-kit:
+    # Product-neutral backup contract v2 (ADR 0033): engine, database adapters, storage adapters
+    # and restore verifier, proved against synthetic data only. No secret, no network destination:
+    # the S3 path runs against an in-process fake that checks SigV4 and injects faults.
+    name: Backup kit v2 (synthetic, PG ${{ matrix.pg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: ["17", "18"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: PostgreSQL server binaries (initdb for a throwaway cluster) and age
+        run: |
+          # Same reason as backup-dr: a 403 from an unused third-party source must not stop apt.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq "postgresql-${{ matrix.pg }}" age >/dev/null
+          echo "PG_BINDIR=/usr/lib/postgresql/${{ matrix.pg }}/bin" >> "$GITHUB_ENV"
+          echo "/usr/lib/postgresql/${{ matrix.pg }}/bin" >> "$GITHUB_PATH"
+      - name: Kit tests (backup -> encrypted -> two destinations -> restore into new DB -> compare)
+        run: node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="$RUNNER_TEMP/backup-kit.junit.xml" deploy/backup/kit/test/
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backup-kit-evidence-pg${{ matrix.pg }}
+          path: ${{ runner.temp }}/backup-kit.junit.xml
+          if-no-files-found: error
+
   integration-stack:
     # docs/integration-matrix.md §3: real CORE + Trust + Tools, each on its own
     # database and credentials, TLS between them, then the cross-repo contract

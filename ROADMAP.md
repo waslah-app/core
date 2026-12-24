@@ -5,6 +5,21 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup kit v2: product-neutral contract, PostgreSQL first, synthetic proof (backup phase, PR A)
+
+- New `deploy/backup/kit/`: Backup Engine (`engine.mjs`), Database Adapters (`adapters/postgres.mjs`,
+  `adapters/file-snapshot.mjs`), Storage Adapters (`storage/local.mjs`, `storage/s3.mjs` with `neon` and `generic`
+  profiles) and Restore Verifier (`verifier.mjs`), plus `cli.mjs` configured by provider-neutral env names.
+  Manifest `wasla-backup-manifest/2` (product, service, non-secret source id, schema hash, migration head, age key
+  ids, ciphertext sha256, per-destination receipts with declared capabilities). Storage adapters have no delete.
+- Neon profile follows https://neon.com/docs/storage/s3-compatibility (read 2026-12-24): path-style + SigV4;
+  declares `worm`, `versioning`, `lifecycle`, `multi_region` false and `create_only` best-effort; refuses bucket
+  `uploads`. Nothing was written to Neon; no Neon resource was created or changed.
+- Tests: `node --test deploy/backup/kit/test/` — 11/11 locally on PostgreSQL 18.7, about 3.6 s, three repeated
+  runs green; CI job `backup-kit` on PostgreSQL 17 and 18. Synthetic data only.
+- Unchanged: `deploy/backup/*.sh` (manifest v1) and the `backup-dr` job; Market's `db-backup.yml`; any secret,
+  ruleset or required check. Not tested: real sources, real Neon, multipart, scheduling/RPO, retention.
+
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
 
 - `node scripts/consumer-pins.mjs --update market` and `--update move-pro`: market `20173e25` → `de43a22e`, taking
