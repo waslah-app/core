@@ -5,6 +5,16 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Handover forensic audit of the five repositories (documentation only)
+
+- New `docs/governance/HANDOVER_AUDIT_2026-12-24.md`: heads, PR counts, rulesets (0 bypass actors, all five),
+  branches with unmerged work (none deleted), gitleaks scan of all refs (no active operational secret found;
+  values never printed), owner decisions checked in code, and findings F-1..F-6.
+- `docs/EXECUTION_STATE_2026-12.md` gets a dated notice pointing at main `82363513`; history kept.
+- No code, contract, schema, workflow, ruleset or deployment change.
+- Updated to main `246463ea` (merge of core#192) by merge commit; §9 of the audit records the merges of
+  core#192, move-pro#107 and trust#120 and the owner decision on F-2. Approvals on `eedf0001` are stale.
+
 ## 2026-12-24 — Portability capability matrix (docs)
 
 - `docs/portability-capability-matrix.md`, read from the code at `246463ea`. It lists:
