@@ -6,13 +6,17 @@
 
 ## المصفوفة
 
+> **نسبة الأدلة (مراجعة core#194 D-3):** كل دليل في عمود «v2: نسخة اصطناعية + استعادة» مصدره PR #193 (غير مدمج، REQUEST_CHANGES)،
+> لا الفرع الرئيسي. لا يُحتسب أيٌّ منه حتى يُدمج #193 بعد مراجعة مستقلة على رأسه الجديد؛ وحتى عندها يبقى دليلًا
+> على العُدّة ببيانات اصطناعية، لا على تغطية المنتج.
+
 | المنتج | المحرّك والمصدر | النسخ الحالي | v2: المحوّل | v2: نسخة اصطناعية + استعادة | v2: مصدر حقيقي | v2: وجهة Neon | العائق |
 |---|---|---|---|---|---|---|---|
-| core | PostgreSQL (مضيف محلي مقرّر، D-1) | `deploy/backup/*.sh` (age، v1)، مُثبَت في CI `backup-dr` على بيانات CI فقط | `postgres` | **VERIFIED** محليًا وفي CI (core#193) | NOT VERIFIED — لا قاعدة إنتاج مُشغَّلة مُثبتة | NOT VERIFIED | BLOCKED_INFRASTRUCTURE: لا مضيف إنتاج |
-| market | PostgreSQL على Supabase `ppixaauyqoykrogwdxtv` | `db-backup.yml` كل 3 ساعات (فعليًا نحو 3/يوم)، GPG، GitHub Artifacts 30/90 يومًا | `postgres` | VERIFIED (المحوّل نفسه، بيانات اصطناعية) | **BLOCKED_OWNER_DECISION**: الاتصال بالمشروع المحجوز ممنوع في التسليم | NOT VERIFIED | قرار مالك: هل يُسمح لدور `wasla_backup_reader` بالقراءة إلى وجهة v2 |
-| move-pro | PostgreSQL على Supabase `jafuchojgxzeuvibkkfx` + Supabase Storage للمرفقات | job يومي في العامل: dump **غير مشفّر** إلى Google Drive/محلي، **حذف تلقائي** بعد 14 | `postgres` (القاعدة)؛ المرفقات تحتاج محوّل كائنات — غير مصمَّم بعد | VERIFIED للقاعدة فقط (اصطناعي) | BLOCKED_OWNER_DECISION (المشروع محجوز) | NOT VERIFIED | فجوتان في المصدر: لا تشفير، حذف تلقائي؛ ملفات المستخدمين خارج أي نسخة موثّقة |
-| trust | PostgreSQL 17 (compose) | **لا يوجد** | `postgres` | VERIFIED للمحوّل (اصطناعي) | NOT VERIFIED — بيئة الإنتاج غير معروفة | NOT VERIFIED | BLOCKED_INFRASTRUCTURE: لا مصدر إنتاج معروف |
-| tools | لا قاعدة: لقطة JSON (`src/store.ts`، كتابة ذرية) + سجل تدقيق | **لا يوجد** | `file-snapshot` (`snapshot_consistent: false`) | VERIFIED (ملفات اصطناعية) | NOT VERIFIED | NOT VERIFIED | ملف اللقطة يُكتب ذريًا (temp + fsync + rename، `src/store.ts`) فقراءته كاملة متّسقة، لكن اللقطة وسجل التدقيق معًا ليسا من لحظة واحدة؛ لذلك `snapshot_consistent: false` |
+| core | PostgreSQL (مضيف محلي مقرّر، D-1) | `deploy/backup/*.sh` (age، v1)، مُثبَت في CI `backup-dr` على بيانات CI فقط | `postgres` | **PARTIALLY VERIFIED** محليًا وفي CI على رأس الفرع فقط — PR #193 (غير مدمج، REQUEST_CHANGES) | NOT VERIFIED — لا قاعدة إنتاج مُشغَّلة مُثبتة | NOT VERIFIED | BLOCKED_INFRASTRUCTURE: لا مضيف إنتاج |
+| market | PostgreSQL على مشروع إنتاج Market (محجوز؛ المعرّف في مستودع market) | `db-backup.yml` كل 3 ساعات (فعليًا نحو 3/يوم)، GPG، GitHub Artifacts 30/90 يومًا | `postgres` | PARTIALLY VERIFIED (المحوّل نفسه، بيانات اصطناعية) — PR #193 (غير مدمج، REQUEST_CHANGES) | **BLOCKED_OWNER_DECISION**: الاتصال بالمشروع المحجوز ممنوع في التسليم | NOT VERIFIED | قرار مالك: هل يُسمح لدور `wasla_backup_reader` بالقراءة إلى وجهة v2 |
+| move-pro | PostgreSQL على مشروع Move Pro (محجوز؛ المعرّف في مستودع move-pro) + Supabase Storage للمرفقات | job يومي في العامل: dump **غير مشفّر** إلى Google Drive/محلي، **حذف تلقائي** بعد 14 | `postgres` (القاعدة)؛ المرفقات تحتاج محوّل كائنات — غير مصمَّم بعد | PARTIALLY VERIFIED للقاعدة فقط (اصطناعي) — PR #193 (غير مدمج، REQUEST_CHANGES) | BLOCKED_OWNER_DECISION (المشروع محجوز) | NOT VERIFIED | فجوتان في المصدر: لا تشفير، حذف تلقائي؛ ملفات المستخدمين خارج أي نسخة موثّقة |
+| trust | PostgreSQL 17 (compose) | **لا يوجد** | `postgres` | PARTIALLY VERIFIED للمحوّل (اصطناعي) — PR #193 (غير مدمج، REQUEST_CHANGES) | NOT VERIFIED — بيئة الإنتاج غير معروفة | NOT VERIFIED | BLOCKED_INFRASTRUCTURE: لا مصدر إنتاج معروف |
+| tools | لا قاعدة: لقطة JSON (`src/store.ts`، كتابة ذرية) + سجل تدقيق | **لا يوجد** | `file-snapshot` (`snapshot_consistent: false`) | PARTIALLY VERIFIED (ملفات اصطناعية) — PR #193 (غير مدمج، REQUEST_CHANGES) | NOT VERIFIED | NOT VERIFIED | ملف اللقطة يُكتب ذريًا (temp + fsync + rename، `src/store.ts`) فقراءته كاملة متّسقة، لكن اللقطة وسجل التدقيق معًا ليسا من لحظة واحدة؛ لذلك `snapshot_consistent: false` |
 
 ## ما يعنيه «مغطّى» لكل منتج
 

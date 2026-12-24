@@ -2,7 +2,7 @@
 
 **الحالة:** proposed (هندسي؛ لا قرار مالك مطلوب لاعتماد الشكل، والقرارات المفتوحة في §6)
 **التاريخ:** 2026-12-24
-**المرتبط:** `docs/backup-dr.md` (التصميم متعدد المواقع، manifest v1)، `deploy/backup/kit/README.md` (التنفيذ، core#193)،
+**المرتبط:** `docs/backup-dr.md` (التصميم متعدد المواقع، manifest v1)، `deploy/backup/kit/README.md` (التنفيذ، PR #193 (غير مدمج، REQUEST_CHANGES) — غير موجود على main بعد)،
 `docs/backup/SUPABASE_INVENTORY_2026-12-24.md`، `docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md`،
 `docs/backup/PRODUCT_BACKUP_COVERAGE.md`
 
