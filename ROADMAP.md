@@ -17,6 +17,9 @@
   `uploads`. Nothing was written to Neon; no Neon resource was created or changed.
 - Tests: `node --test deploy/backup/kit/test/` — 11/11 locally on PostgreSQL 18.7, about 3.6 s, three repeated
   runs green; CI job `backup-kit` on PostgreSQL 17 and 18. Synthetic data only.
+- ADR reference is 0040 (`docs/adr/0040-product-neutral-backup-contract.md`, core#194), not 0033 (tool permissions):
+  corrected in the kit sources, README and the `backup-kit` comment in `ci.yml`. The kit README now records
+  Neon's 5 GiB single-request / 10 GiB multipart object limits (https://neon.com/docs/storage/overview).
 - Unchanged: `deploy/backup/*.sh` (manifest v1) and the `backup-dr` job; Market's `db-backup.yml`; any secret,
   ruleset or required check. Not tested: real sources, real Neon, multipart, scheduling/RPO, retention.
 

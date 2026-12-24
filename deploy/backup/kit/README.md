@@ -2,7 +2,7 @@
 
 > الحالة: **PARTIALLY VERIFIED** — مُثبَتة محليًا وفي CI على بيانات اصطناعية فقط. لم تُشغَّل على أي قاعدة
 > حقيقية، ولم تكتب إلى Neon ولا إلى أي مزوّد خارجي. القرار المعماري: `docs/adr/0040-product-neutral-backup-contract.md`
-> (يصل في طلب مستقل). المسار القائم `deploy/backup/*.sh` (manifest v1) لم يتغيّر ويظل هو المُشغَّل في `backup-dr`.
+> (core#194). المسار القائم `deploy/backup/*.sh` (manifest v1) لم يتغيّر ويظل هو المُشغَّل في `backup-dr`.
 
 ## الأجزاء الأربعة
 
@@ -82,7 +82,10 @@ CI: الوظيفة `backup-kit` في `.github/workflows/ci.yml` على PostgreSQ
 ## ما لم يُختبر (صراحة)
 
 - أي مصدر حقيقي، وأي وجهة Neon حقيقية (لا كتابة إلى Neon في هذه المرحلة).
-- سلوك Neon الفعلي مع `If-None-Match`، وحدود الحجم/المعدّل، وmultipart (المحوّل يرفع بطلب PUT واحد؛ ملفات
-  أكبر من حد المزوّد للطلب الواحد تحتاج multipart — غير منفّذ).
+- سلوك Neon الفعلي مع `If-None-Match`، وحدود المعدّل، وmultipart. المحوّل يرفع بطلب PUT واحد، وحد Neon لذلك
+  5 GiB، وأقصى كائن 10 GiB مع multipart ([Neon Object Storage](https://neon.com/docs/storage/overview)) — multipart
+  غير منفّذ، فنسخة مشفّرة أكبر من 5 GiB تفشل حاليًا.
+- الحصص: Free = 5 GB تخزين و5 GB نقل عام شهريًا لكل مشروع؛ تحقق الاستعادة من Neon يستهلك النقل
+  (`docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md`، core#194).
 - RPO: لا جدولة هنا. `backup_age_seconds_at_verify` ليس RPO.
 - الاحتفاظ والحذف: غير منفّذ عمدًا.
