@@ -500,7 +500,7 @@ jobs:
           if-no-files-found: error
 
   backup-kit:
-    # Product-neutral backup contract v2 (ADR 0033): engine, database adapters, storage adapters
+    # Product-neutral backup contract v2 (ADR 0040): engine, database adapters, storage adapters
     # and restore verifier, proved against synthetic data only. No secret, no network destination:
     # the S3 path runs against an in-process fake that checks SigV4 and injects faults.
     name: Backup kit v2 (synthetic, PG ${{ matrix.pg }})

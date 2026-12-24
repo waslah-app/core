@@ -1,6 +1,6 @@
 // Client-side encryption with age, before anything reaches a destination.
 // The backup side holds only public recipients; the restore identity (private key)
-// is a separate secret, held apart from storage credentials (docs/adr/0033 §Security).
+// is a separate secret, held apart from storage credentials (docs/adr/0040 §Security).
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';

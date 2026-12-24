@@ -1,4 +1,4 @@
-// WASLA backup contract v2 — engine- and storage-neutral (docs/adr/0033).
+// WASLA backup contract v2 — engine- and storage-neutral (docs/adr/0040).
 //
 // Four parts, each replaceable without touching the others:
 //   Backup Engine     engine.mjs     — orchestration, encryption, manifest, receipts
