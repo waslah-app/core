@@ -20,11 +20,13 @@ cannot supply the independent Code Owner approval any merge requires.
 
 | Repo | Open | Merged | Closed unmerged |
 |---|---|---|---|
-| core | 2 (#191, #192) | 180 | 12 |
+| core | 3 (#191, #192, #196) | 180 | 12 |
 | market | 0 | 93 | 25 |
 | move-pro | 1 (#107, this audit) | 86 | 19 |
 | trust | 0 | 103 | 15 |
 | tools | 0 | 43 | 7 |
+
+> Correction 2026-12-24 (review by skyosv10-art): the core count first read "2 (#191, #192)" and left out this PR, #196, which was itself open. It now reads 3. No other value in the table changed.
 
 - core#195 — VERIFIED MERGED as `82363513` with `--match-head-commit 465bf6c3`: open, not draft, CLEAN,
   APPROVED by skyosv10-art on `465bf6c3`, 23/23 checks pass, 0 unresolved threads.
