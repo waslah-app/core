@@ -5,6 +5,31 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup phase: Supabase inventory, ADR 0040, Neon destination proposal, per-product coverage (PR B)
+
+- Documentation only. `docs/adr/0040-product-neutral-backup-contract.md` (proposed) fixes the four-part contract and
+  manifest v2 implemented in PR #193 (APPROVED on head 15aadcda, UNMERGED; synthetic evidence PARTIALLY VERIFIED); `docs/backup-dr.md` points to it and stays in force.
+- `docs/backup/SUPABASE_INVENTORY_2026-12-24.md` + `supabase-refs-2026-12-24.csv`: 1094 files with references across
+  core `339bfa74`, market `4a2c7f1c`, move-pro `abb4134f`, trust `92adfdf5`, tools `3225f564`, classified (runtime,
+  workflows, scripts, secret names without values, current docs, decisions, historical evidence, tests, schema).
+  13 active dependencies listed; Market's `db-backup.yml` against the reserved project is BLOCKED_OWNER_DECISION and
+  left running (only production backup). No secret read, changed or deleted; org secrets list 403.
+- `docs/backup/NEON_BACKUP_DESTINATION_PROPOSAL.md`: read-only Neon state; recommends a separate `wasla-backups`
+  project (not the `uploads` bucket, not the production branch); credential, encryption, capacity, egress and cost
+  requirements. Nothing created or written in Neon.
+- `docs/backup/PRODUCT_BACKUP_COVERAGE.md`: no product is covered end to end today; Market success is not evidence
+  for the others.
+- Review core#194 cycle 2: D-3 — every kit result is attributed to PR #193 (then not merged, REQUEST_CHANGES — status at cycle 2, superseded by
+  cycle 3 below) and marked
+  PARTIALLY VERIFIED in the coverage matrix, ADR 0040, `docs/adr/README.md` and `docs/backup-dr.md`. D-1 — the new
+  docs no longer carry Neon organisation/project/branch ids or Supabase project refs (logical labels instead);
+  historical references elsewhere are untouched; publishing infrastructure ids in public repos is an owner decision.
+- Status correction (cycle 3): skyosv10-art approved PR #193 on head `15aadcda`. Every active reference
+  now reads APPROVED (the reviewer's decision on that head), UNMERGED (merge state) and PARTIALLY VERIFIED (synthetic
+  evidence only: no production run, no real storage destination). Files: the coverage matrix, ADR 0040,
+  `docs/adr/README.md`, `docs/backup-dr.md` and this entry. The approval covers only that head; a new #193 head needs a
+  new review. No owner decision (Neon, destinations, keys) changed.
+
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
 
 - `node scripts/consumer-pins.mjs --update market` and `--update move-pro`: market `20173e25` → `de43a22e`, taking
