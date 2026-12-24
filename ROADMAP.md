@@ -5,6 +5,15 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Host-bundle job names whoever holds 80/443 (run 51459860829)
+
+- `main` CI run 51459860829 (`339bfa74`) failed in `Independent host bundle`: `127.0.0.2:443 address already in
+  use` on the first `compose up` of a fresh runner. Rerun of the failed job on the same SHA: success. Cause NOT
+  VERIFIED; a wildcard `:443` listener on the runner is the leading inference.
+- New step before `Build and start` records `ss -tlnp` for 80/443 and fails with the holder's name if a listener
+  covers `127.0.0.2`. Ports, TLS and assertions are unchanged (`docs/governance/CI_JOB_ISOLATION.md`, addendum).
+- CI only: no code, contract, schema or deployment change.
+
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
 
 - `node scripts/consumer-pins.mjs --update market` and `--update move-pro`: market `20173e25` → `de43a22e`, taking

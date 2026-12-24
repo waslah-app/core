@@ -51,3 +51,14 @@ TLS, `/ready` and `/metrics` answer `404` through it, the API and relay restart
 onto the same database, the backup restores into a scratch database with equal
 row counts, and the first organization and MARKET credential are created. What
 changed is only which host address the edge is published on.
+
+## Addendum 2026-12-24 — a holder on the runner itself
+
+Run 51459860829 (push, `339bfa74`) failed on its first `compose up` with
+`127.0.0.2:443 address already in use`, on a fresh runner and with no second run of
+the same commit in flight; the rerun of the same job passed. The concurrency group
+does not explain it. A listener on the wildcard address `:443` blocks `127.0.0.2:443`
+too, so the loopback alias cannot help against it. The job now lists every listener
+on 80/443 before `compose up` and, if one covers `127.0.0.2`, fails naming the
+process. The rule above is unchanged: the port stays 443, and a held port is a host
+problem to report, not a parameter to change.
