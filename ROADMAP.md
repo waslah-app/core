@@ -5,6 +5,15 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Portability capability matrix (docs)
+
+- `docs/portability-capability-matrix.md`, read from the code at `246463ea`. It lists:
+  - The process split: API, relay with four self-scheduling workers, one-shot migrate, Caddy edge, backup, and
+    observability profiles.
+  - The adapters in code: Postgres; Tap/Moyasar sandbox only; no notification adapter; backup kit local/S3 storage.
+  - Host requirements, the existing smoke tests, and what is not proven.
+- Docs only: no code, contract, schema or deployment change. Nothing created, no resource ordered.
+
 ## 2026-12-24 — Host-bundle edge on a chosen loopback alias (runs 51459860829, 51506826235)
 
 - `main` CI run 51459860829 (`339bfa74`) failed in `Independent host bundle`: `127.0.0.2:443 address already in
