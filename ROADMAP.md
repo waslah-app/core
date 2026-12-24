@@ -5,6 +5,73 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Backup kit v2: opaque seal and object names (review core#193, B-5 gap)
+
+- Encryption stays mandatory for every product (artefact, manifest, verification record); no plaintext mode.
+- Object names are flat `HMAC-SHA256(BACKUP_LOCATOR_KEY, [locator/1, role, product, service, backup_id, extra])` hex;
+  the locator key is a new >=32-byte file needed by backup and verify, not a decryption key. No directories.
+- Seal v2 (`seal.mjs`): `{v:2, objects:{role:{name,sha256,bytes}}, signature}` only — no product, service, backup id,
+  time, kind or signer id. Signature over `wasla-backup-seal/2` + canonical `{objects, v}`; strict shape; every pinned
+  key is tried. Identity is bound by names: the verifier recomputes them and requires equality, so another backup's
+  seal, a verification-record seal or swapped objects are refused. Both ciphertext hashes are now checked before any
+  decryption (the artefact check moved ahead of the manifest decrypt). Verification records use roles
+  `record`/`record-seal` with a random 128-bit nonce; local temp names no longer carry pid/time.
+- Tests: 19 (`kit.test.mjs` 11, `review-193.test.mjs` 8). New: seal field edits, swapped artefact/manifest/seal,
+  record seal as backup seal, wrong/missing/short locator key — refused before decryption with no new database; B-5
+  now checks every name and the full seal shape across three products. Mutations caught: name check removed in
+  `openSeal`, artefact hash check removed, plaintext names.
+- Not done: freshness (no external ledger; recency is NOT guaranteed), size padding, locator-key rotation.
+
+## 2026-12-24 — Backup kit v2 enforced through a required check (review core#193 update, GOV-1)
+
+- The `Backup kit v2 (synthetic, PG 17/18)` jobs are not required status checks, so a red kit would not block a
+  merge. Without changing any ruleset, `.github/workflows/ci.yml` now also runs `node --test deploy/backup/kit/test/`
+  on PostgreSQL 17 as a step of the required job `Multi-site backup and DR drill (encrypted, restore-verified)`,
+  after the drill; junit evidence joins `dr-drill-evidence`. A step rather than `needs:`, because a required job
+  skipped after a failed dependency can read as passing. No packaged cluster is created (the drill's service owns
+  5432). `ci.yml` has no `paths` filter: the job runs on every push and pull request.
+- Recorded in `docs/governance/OPS_CI_GATES.md` and the kit README. PG 18 stays observed only; making the matrix jobs
+  required, or naming them in the ruleset, is an owner decision.
+
+## 2026-12-24 — Backup kit v2: review core#193 findings B-1..B-7 fixed (backup phase, PR A, cycle 2)
+
+- B-1 authenticity: new `deploy/backup/kit/seal.mjs`. Encrypt-then-sign: an Ed25519 seal (`wasla-backup-seal/1`,
+  `node:crypto`, no new dependency) over the sha256/bytes of the encrypted artefact and the encrypted manifest plus
+  kind/product/service/backup_id/created_at, written last. The verifier checks the signature against pinned public
+  keys (`RESTORE_TRUSTED_SIGNERS`, never from storage) before decrypting anything and before any CREATE DATABASE;
+  refusal reason `manifest_unauthenticated`. Signing key `BACKUP_SIGNING_KEY` is separate from storage credentials
+  and the age identity. The verification record is encrypted and sealed by the verifier's key, or not written.
+- B-2: `assertProduct()` first in `runBackup`/`verifyRestore`; `assertSafeKey()` in `contract.mjs` used by the
+  local and S3 adapters on every key (no `.`/`..`/empty segments, `[a-z0-9._-]`), and on the S3 prefix.
+- B-5: the manifest is stored as `.manifest.age` (same recipients); no table name, row count or version is in
+  plaintext at the destination. B-3: no unhandled rejection when the dump fails; the dump's error is reported.
+- B-4: file-snapshot restore streams to a temp file, validates every header (unsafe/duplicate names, truncation)
+  before writing, writes to a staging directory and publishes it with one rename.
+- B-6: non-local PostgreSQL requires `sslmode=verify-full|verify-ca` (`insecure_transport`); loopback/socket only
+  otherwise. B-7: a failed restore names the target it left (`target_left`); manual cleanup runbook in the README.
+- Tests: 18/18 (`node --test deploy/backup/kit/test/`, PostgreSQL 18 locally, three repeated runs); acceptance tests in
+  `test/review-193.test.mjs`; mutation check: disabling the signature check or the product check makes them fail.
+  `docs/governance/OPS_CI_GATES.md` notes `backup-kit` is not a required check (owner decision; no ruleset change).
+- Not done: freshness/anti-rollback ledger, key storage and rotation in practice, real TLS handshake, real Neon.
+
+## 2026-12-24 — Backup kit v2: product-neutral contract, PostgreSQL first, synthetic proof (backup phase, PR A)
+
+- New `deploy/backup/kit/`: Backup Engine (`engine.mjs`), Database Adapters (`adapters/postgres.mjs`,
+  `adapters/file-snapshot.mjs`), Storage Adapters (`storage/local.mjs`, `storage/s3.mjs` with `neon` and `generic`
+  profiles) and Restore Verifier (`verifier.mjs`), plus `cli.mjs` configured by provider-neutral env names.
+  Manifest `wasla-backup-manifest/2` (product, service, non-secret source id, schema hash, migration head, age key
+  ids, ciphertext sha256, per-destination receipts with declared capabilities). Storage adapters have no delete.
+- Neon profile follows https://neon.com/docs/storage/s3-compatibility (read 2026-12-24): path-style + SigV4;
+  declares `worm`, `versioning`, `lifecycle`, `multi_region` false and `create_only` best-effort; refuses bucket
+  `uploads`. Nothing was written to Neon; no Neon resource was created or changed.
+- Tests: `node --test deploy/backup/kit/test/` — 11/11 locally on PostgreSQL 18.7, about 3.6 s, three repeated
+  runs green; CI job `backup-kit` on PostgreSQL 17 and 18. Synthetic data only.
+- ADR reference is 0040 (`docs/adr/0040-product-neutral-backup-contract.md`, core#194), not 0033 (tool permissions):
+  corrected in the kit sources, README and the `backup-kit` comment in `ci.yml`. The kit README now records
+  Neon's 5 GiB single-request / 10 GiB multipart object limits (https://neon.com/docs/storage/overview).
+- Unchanged: `deploy/backup/*.sh` (manifest v1) and the `backup-dr` job; Market's `db-backup.yml`; any secret,
+  ruleset or required check. Not tested: real sources, real Neon, multipart, scheduling/RPO, retention.
+
 ## 2026-12-24 — Backup phase: Supabase inventory, ADR 0040, Neon destination proposal, per-product coverage (PR B)
 
 - Documentation only. `docs/adr/0040-product-neutral-backup-contract.md` (proposed) fixes the four-part contract and
@@ -29,6 +96,7 @@
   evidence only: no production run, no real storage destination). Files: the coverage matrix, ADR 0040,
   `docs/adr/README.md`, `docs/backup-dr.md` and this entry. The approval covers only that head; a new #193 head needs a
   new review. No owner decision (Neon, destinations, keys) changed.
+
 
 ## 2026-12-24 — Market and Move Pro consumer pins to the post-#123 and post-#106 mains (F-07)
 
