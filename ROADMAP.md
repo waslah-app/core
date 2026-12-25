@@ -5,6 +5,14 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-26 — Remote branch inventory, read-only (WR-94 method)
+
+- `docs/governance/BRANCH_INVENTORY_2026-12-26.md`: 121 remote branches other than main at `da9e2c5e`, classified
+  A 102 / B 0 / C 10 / D 7 / E 2 with the full SHA, ahead/unique/behind counts and the carrying PR.
+- All 10 C branches equal their merged PR's head (squash-merged). C/D/E per-commit review is still open.
+- Documentation only: nothing deleted, tagged or pushed; any deletion waits for the owner's explicit approval and an
+  `archive/<branch>` tag per branch.
+
 ## 2026-12-26 — Move Pro consumer pin to post-#111 main (F-07)
 
 - `node scripts/consumer-pins.mjs --update move-pro`: move-pro `28393940` → `8a676f01`, taking in move-pro #108
