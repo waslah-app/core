@@ -5,6 +5,20 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-26 — Move Pro consumer pin to post-#111 main (F-07)
+
+- `node scripts/consumer-pins.mjs --update move-pro`: move-pro `28393940` → `8a676f01`, taking in move-pro #108
+  (Dependabot lockfile workflow: `--ignore-scripts`, token only in the push step, SC-01), #109 (explicit
+  `permissions: contents: read` in `ci.yml`, token out of the push URL), #110 (hono `^4.13.26`, alert 3 fixed) and
+  #111 (`package-lock.json` resynced with `apps/miniapp`, LOCK-01). The old pin is an ancestor of the new one.
+- `git diff --name-only 28393940 8a676f01` lists 16 files: workflows, `package.json`, the two lock files, unit tests and
+  docs. Nothing under `docs/contracts/`, `schemas/`, `migrations/` or `supabase/`.
+- Only the Move Pro line changes in workflows (`contract-registry.yml`; `ci.yml` has no Move Pro pin). After this, all
+  four pins are at their mains.
+- Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` (X1–X4) was not run
+  locally (it needs Node 26); the required `Contract registry (cross-repository)` check on this PR is the evidence.
+- Configuration only: no code, contract, schema or deployment change.
+
 ## 2026-12-25 — Trust and Tools consumer pins to post-#123 / post-#57 main (F-07, F-2 condition 5)
 
 - `node scripts/consumer-pins.mjs --update trust tools`: trust `df4d00e2` → `e5b9079a` (trust #121–#123: F-2 schema-drift
