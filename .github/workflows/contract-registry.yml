@@ -58,8 +58,8 @@ jobs:
           # docs/governance/CONSUMER_PINS.md.
           PIN_market=edffb9918e72c6d9b921ee238ffbf2ab4f7bd472 # consumer-pin: market
           PIN_move_pro=283939408237e5413601c9416c08ece53bfe8be0 # consumer-pin: move-pro
-          PIN_trust=df4d00e2cd3751bfeff2a84d5c2e410d5a24316f # consumer-pin: trust
-          PIN_tools=3225f56479696eb539df6056824ffab9502c28bd # consumer-pin: tools
+          PIN_trust=e5b9079aecaf5460cd56a01e818fe312e022d1e2 # consumer-pin: trust
+          PIN_tools=380e3089b7c8b7ba3f7651fb59b4e21c8a02647b # consumer-pin: tools
           for name in market move-pro trust tools; do
             var="PIN_${name//-/_}"
             sha="${!var}"

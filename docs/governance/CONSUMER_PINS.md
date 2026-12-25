@@ -49,7 +49,8 @@ Move Pro PRs it took in (#102, #104, #105). On 2026-12-24 the same rule moved Ma
 and Move Pro to `abb4134f` (#106) in one PR. A separate PR the same day moved Move Pro to `28393940` (#107) and Trust
 to `df4d00e2` (#120), touching only their lines so it does not overlap the Market pin PR (#191). After that PR
 (core#197) merged, core#191 moved Market from `de43a22e` to `edffb991` (#124–#127), again touching only the Market
-lines. A held pin is still reported by `--drift` every night.
+lines. On 2026-12-25 a further PR moved Trust to `e5b9079a` (#121–#123) and Tools to `380e3089` (#53–#57),
+touching only their lines. A held pin is still reported by `--drift` every night.
 
 ## How
 
