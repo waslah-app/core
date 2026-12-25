@@ -5,6 +5,24 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-24 — Market consumer pin to main `edffb991` (F-07; updated 2026-12-25 for review 191-R1..R3)
+
+- Market `de43a22e` → `edffb991` (`node scripts/consumer-pins.mjs --set market=edffb991…`), taking in market #124
+  (measured BASELINE, CLM-0846), #125 (concurrent review submissions answer 409, never 422; R-124-1, CLM-0847),
+  #126 (CLM-0848) and #127 (trailing-comment strip in the supply-chain validator, 126-N1, CLM-0849).
+- Target decision (191-R3): `edffb991`, Market `main` on 2026-12-25, instead of the earlier `4a2c7f1c`, so this PR
+  does not leave Market behind main. `git diff --name-only 4a2c7f1c edffb991` lists 7 files, all ROADMAP, docs or
+  `scripts/checks/`; `git diff --name-only de43a22e edffb991` lists nothing under `docs/contracts/`,
+  `packages/core-client` or `scripts/ci/core-e2e/`, so the contract surface Core reads did not change.
+- Pins on main after core#197, unchanged here: Move Pro `28393940` (current), Trust `df4d00e2` and Tools `3225f564`
+  (both behind their mains, `e5b9079a` and `fcfc4eaf`; a later pin PR moves them). Only the two Market lines change
+  in workflows.
+- Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` was not run locally
+  (it needs Node 26); the required `Contract registry (cross-repository)` check on this PR is the evidence.
+- Configuration only: no code, contract, schema or deployment change.
+- Branch updated by merge commit to main `525ab555` (merge of core#197); no force push. The approval on `bd5891e4`
+  and the review on `20df86d2` do not carry over.
+
 ## 2026-12-24 — Move Pro and Trust consumer pins to post-#107 / post-#120 main (F-07)
 
 - `node scripts/consumer-pins.mjs --update move-pro trust`: move-pro `abb4134f` → `28393940` (move-pro #107: CI clones
