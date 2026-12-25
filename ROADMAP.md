@@ -16,6 +16,10 @@
   and `tools/schema-drift/`). Tools: 12 files, including its own new `contracts/tool-plane.v1.openapi.json`, which
   describes the Tools control plane and is not a Core contract.
 - Only the Trust and Tools lines change in workflows; Market `edffb991` and Move Pro `28393940` stay.
+- X2 on the first run of this PR failed with two undeclared references: Tools #54 added
+  `tests/consumer-ownership.test.ts`, which calls the Tool Plane's own `/v1/plans`. It is added to `ignoreReferences`
+  of `POST /v1/plans` and `GET /v1/plans` in `contracts/registry.json`, with the reason, and noted in
+  `docs/governance/CONTRACT_REGISTRY.md` §٣. The registry's contracts and parties do not change.
 - Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` was not run locally
   (it needs Node 26); the required `Contract registry (cross-repository)` check on this PR is the evidence.
 - Configuration only: no code, contract, schema or deployment change.

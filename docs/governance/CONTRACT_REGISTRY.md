@@ -179,6 +179,8 @@
 > - Tools: `tests/production-fail-closed.test.ts` يستدعي مسارَ Tool Plane نفسِه `/v1/plans/:id/runs`، فأُضيفَ إلى `ignoreReferences` في `GET /v1/plans/{plan_id}` (تصادمُ الأسماء أعلاه).
 > - Move Pro: صارَ طرفُ Move Pro في `POST /v1/account-links/erase` و`POST /v1/legacy-identities/erase` ‏`implemented` بدليلِ `core-erasure-client.ts` والهجرة `20261227100000`؛ الإرسالُ خلفَ `MOVE_CORE_ERASURE=enabled` المطفأ افتراضيًّا، وتفعيلُه قرارُ مالك. واختبارُ `tests/core-live/core-erasure-live.test.ts` طرفٌ `test-only` في `POST /v1/identities` (يبذرُ هويّةً فقط). ومطابقاتُ `/v1/account-links/erase` في `POST /v1/account-links` و`GET /v1/account-links/{account_id}` وسجلُّ الحدودِ النثريّ في `ignoreReferences` مع سببِها.
 
+> **مرجعُ Tools #54 (2026-12-25):** رفعُ تثبيتِ Tools إلى `380e3089` (core#199) أفشلَ X2 بمرجعين غيرِ معلَنين: `tests/consumer-ownership.test.ts` (Tools #54، اعتماداتُ المستهلكِ المقيَّدةُ بالمالك) يستدعي `/v1/plans` الخاصَّ بـTool Plane. أُضيفَ إلى `ignoreReferences` في `POST /v1/plans` و`GET /v1/plans` (تصادمُ الأسماءِ أعلاه). لا عقدَ تغيّر.
+
 ## ٤. الفجوات المعلنة
 
 هذه الفجوات مسجّلة أيضًا في `contracts/registry.json` بحالة غير `implemented` مع `note`، فلا تختفي من السجل دون تغيير في الشفرة.
