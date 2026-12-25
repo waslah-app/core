@@ -5,6 +5,27 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-25 — Trust and Tools consumer pins to post-#123 / post-#57 main (F-07, F-2 condition 5)
+
+- `node scripts/consumer-pins.mjs --update trust tools`: trust `df4d00e2` → `e5b9079a` (trust #121–#123: F-2 schema-drift
+  tool with `--root` and the archive-dependency test) and tools `3225f564` → `380e3089` (tools #53–#57: scoped
+  credentials, the control-plane OpenAPI document with its parity test, the route-table comment fix and the
+  per-credential rate limit). Both old pins are ancestors of the new ones.
+- `git diff --name-only` on both ranges lists nothing under `docs/contracts/`, `schemas/`, `migrations/` or
+  `supabase/`. Trust: 10 files (CI, ROADMAP, `docs/governance/SCHEMA_DRIFT.md`, tests, `tools/doc-gate/WORKFLOW_PINS.json`
+  and `tools/schema-drift/`). Tools: 12 files, including its own new `contracts/tool-plane.v1.openapi.json`, which
+  describes the Tools control plane and is not a Core contract.
+- Only the Trust and Tools lines change in workflows; Market `edffb991` and Move Pro `28393940` stay.
+- X2 on the first run of this PR failed with two undeclared references: Tools #54 added
+  `tests/consumer-ownership.test.ts`, which calls the Tool Plane's own `/v1/plans`. It is added to `ignoreReferences`
+  of `POST /v1/plans` and `GET /v1/plans` in `contracts/registry.json`, with the reason, and noted in
+  `docs/governance/CONTRACT_REGISTRY.md` §٣. The registry's contracts and parties do not change.
+- Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` was not run locally
+  (it needs Node 26); the required `Contract registry (cross-repository)` check on this PR is the evidence.
+- Configuration only: no code, contract, schema or deployment change.
+- After this, Market, Trust and Tools are current. Move Pro `28393940` is behind main `e893d9af` (move-pro #108 and
+  #109, CI workflows only); it moves in a later pin PR after the pending hono bump (HONO-01) merges.
+
 ## 2026-12-24 — Market consumer pin to main `edffb991` (F-07; updated 2026-12-25 for review 191-R1..R3)
 
 - Market `de43a22e` → `edffb991` (`node scripts/consumer-pins.mjs --set market=edffb991…`), taking in market #124

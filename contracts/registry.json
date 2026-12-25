@@ -1762,6 +1762,11 @@
           "repo": "wasla-tools",
           "path": "tests/orchestrator-limits.test.ts",
           "reason": "exercises the Tool Plane's own /v1/plans route (bounded in-memory plans and runs), not Core"
+        },
+        {
+          "repo": "wasla-tools",
+          "path": "tests/consumer-ownership.test.ts",
+          "reason": "exercises the Tool Plane's own /v1/plans route (owner-scoped consumer credentials, Tools PR #54), not Core"
         }
       ]
     },
@@ -1823,6 +1828,11 @@
           "repo": "wasla-tools",
           "path": "tests/orchestrator-limits.test.ts",
           "reason": "exercises the Tool Plane's own /v1/plans route (bounded in-memory plans and runs), not Core"
+        },
+        {
+          "repo": "wasla-tools",
+          "path": "tests/consumer-ownership.test.ts",
+          "reason": "exercises the Tool Plane's own /v1/plans route (owner-scoped consumer credentials, Tools PR #54), not Core"
         }
       ]
     },
