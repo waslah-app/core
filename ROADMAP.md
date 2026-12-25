@@ -5,19 +5,56 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
-## 2026-12-24 — Market consumer pin to the post-#125 main (F-07)
+## 2026-12-24 — Market consumer pin to main `edffb991` (F-07; updated 2026-12-25 for review 191-R1..R3)
 
-- `node scripts/consumer-pins.mjs --update market`: market `de43a22e` → `4a2c7f1c`, taking in market #124 (measured
-  BASELINE on `de43a22e`, CLM-0846) and #125 (concurrent review submissions answer 409, never 422; R-124-1,
-  CLM-0847). `git diff --name-only de43a22e 4a2c7f1c` lists nothing under `docs/contracts/`, `packages/core-client`
-  or `scripts/ci/core-e2e/`, so the contract surface Core reads did not change. Move Pro (`abb4134f`), Trust
-  (`92adfdf5`) and Tools (`3225f564`) are current.
+- Market `de43a22e` → `edffb991` (`node scripts/consumer-pins.mjs --set market=edffb991…`), taking in market #124
+  (measured BASELINE, CLM-0846), #125 (concurrent review submissions answer 409, never 422; R-124-1, CLM-0847),
+  #126 (CLM-0848) and #127 (trailing-comment strip in the supply-chain validator, 126-N1, CLM-0849).
+- Target decision (191-R3): `edffb991`, Market `main` on 2026-12-25, instead of the earlier `4a2c7f1c`, so this PR
+  does not leave Market behind main. `git diff --name-only 4a2c7f1c edffb991` lists 7 files, all ROADMAP, docs or
+  `scripts/checks/`; `git diff --name-only de43a22e edffb991` lists nothing under `docs/contracts/`,
+  `packages/core-client` or `scripts/ci/core-e2e/`, so the contract surface Core reads did not change.
+- Pins on main after core#197, unchanged here: Move Pro `28393940` (current), Trust `df4d00e2` and Tools `3225f564`
+  (both behind their mains, `e5b9079a` and `fcfc4eaf`; a later pin PR moves them). Only the two Market lines change
+  in workflows.
 - Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` was not run locally
-  (it needs Node 26; the sandbox has Node 20) — the required `Contract registry (cross-repository)` check on this PR
+  (it needs Node 26); the required `Contract registry (cross-repository)` check on this PR is the evidence.
+- Configuration only: no code, contract, schema or deployment change.
+- Branch updated by merge commit to main `525ab555` (merge of core#197); no force push. The approval on `bd5891e4`
+  and the review on `20df86d2` do not carry over.
+
+## 2026-12-24 — Move Pro and Trust consumer pins to post-#107 / post-#120 main (F-07)
+
+- `node scripts/consumer-pins.mjs --update move-pro trust`: move-pro `abb4134f` → `28393940` (move-pro #107: CI clones
+  `waslah-app/core` instead of the old `uxxxug/wasla-core` slug) and trust `92adfdf5` → `df4d00e2` (trust #120: dated
+  execution-state notice and W6/W7 plans). `git diff --name-only` on both ranges lists only `.github/workflows/ci.yml`
+  (Move Pro) and documentation; nothing under `docs/contracts/`, `schemas/`, `migrations/` or `supabase/`, so the
+  contract surface Core reads did not change. Market stays at `de43a22e` here; core#191 moves it separately and
+  touches only the Market lines. Tools (`3225f564`) is current.
+- Locally: `consumer-pins.mjs --check` and `--self-test` pass. `check-contract-registry.mjs` was not run locally
+  (it needs Node 26; the sandbox has Node 20). The required `Contract registry (cross-repository)` check on this PR
   is the evidence.
 - Configuration only: no code, contract, schema or deployment change.
-- Branch updated to main `246463ea` (merge of core#192) by merge commit; no force push. The pin target
-  `4a2c7f1c` is still Market `main` (re-read 2026-12-24). Approvals on `bd5891e4` are stale.
+- Trust will move again after the F-2 PRs (trust#121 and its step 2) merge. That is a later pin PR.
+
+## 2026-12-24 — Handover forensic audit of the five repositories (documentation only)
+
+- New `docs/governance/HANDOVER_AUDIT_2026-12-24.md`: heads, PR counts, rulesets (0 bypass actors, all five),
+  branches with unmerged work (none deleted), gitleaks scan of all refs (no active operational secret found;
+  values never printed), owner decisions checked in code, and findings F-1..F-6.
+- `docs/EXECUTION_STATE_2026-12.md` gets a dated notice pointing at main `82363513`; history kept.
+- No code, contract, schema, workflow, ruleset or deployment change.
+- Updated to main `246463ea` (merge of core#192) by merge commit; §9 of the audit records the merges of
+  core#192, move-pro#107 and trust#120 and the owner decision on F-2. Approvals on `eedf0001` are stale.
+
+## 2026-12-24 — Portability capability matrix (docs)
+
+- `docs/portability-capability-matrix.md`, read from the code at `246463ea`. It lists:
+  - The process split: API, relay with four self-scheduling workers, one-shot migrate, Caddy edge, backup, and
+    observability profiles.
+  - The adapters in code: Postgres; Tap/Moyasar sandbox only; no notification adapter; backup kit local/S3 storage.
+  - Host requirements, the existing smoke tests, and what is not proven.
+- Docs only: no code, contract, schema or deployment change. Nothing created, no resource ordered.
 
 ## 2026-12-24 — Host-bundle edge on a chosen loopback alias (runs 51459860829, 51506826235)
 
