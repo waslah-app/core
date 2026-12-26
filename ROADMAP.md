@@ -17,6 +17,10 @@
 - Not required yet: the ruleset is unchanged, and adding the check is the owner's decision. Controlled test plan:
   approve head H1, then update the branch with main to get H2. Expect the check to fail on H2 until re-approval.
   `docs/governance/REVIEW_POLICY.md` is updated.
+- Review 206-L1/L2/L3 (cycle 5): check suites are paginated; reviewers come from base-branch CODEOWNERS
+  (`.github/`, root, `docs/`) instead of a hard-coded list; the verdict runs on `pull_request` only, and the new
+  `approval-freshness-retrigger.yml` (`actions: write`) re-runs it on review events. Before this, a failed `pull_request`
+  run and a passing `pull_request_review` run under the same name left the PR `UNSTABLE` (0890217b).
 
 ## 2026-12-26 — Trust-network export: review fixes (core#204: 204-H1, 204-M1)
 
