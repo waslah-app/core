@@ -1,0 +1,53 @@
+# R4-G1 (2026-12-26): an approval counts only for the head it was submitted on.
+#
+# Measured on core#203 / trust#127: GitHub keeps an approval across a push it considers non-stale
+# ("merge main into branch" without a change to the PR diff), even with dismiss_stale_reviews_on_push,
+# and rewrites the review's commit_id to the new head. A review submitted at 01:39Z reports
+# commit_id 536aced5, a commit created at 02:40Z. So "review.commit_id == head" is not proof.
+#
+# This check passes only if a reviewer other than the PR author has an APPROVED review submitted
+# AFTER the current head reached GitHub (earliest check_suite.created_at on that SHA, server-side;
+# commit dates are client-controlled). CHANGES_REQUESTED as the latest decision fails it.
+# It is NOT a required check until the owner adds it to the ruleset (docs/governance/REVIEW_POLICY.md).
+name: approval-freshness
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed, edited]
+permissions: {}
+concurrency:
+  group: approval-freshness-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  approval-freshness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Fresh independent approval for the current head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          REVIEWERS: "skyosv10-art reeveero-tech xuuux-voox"
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/pulls/$PR")
+          head=$(jq -r .head.sha <<<"$pr"); author=$(jq -r .user.login <<<"$pr")
+          arrived=$(gh api "repos/$REPO/commits/$head/check-suites?per_page=100" --jq '[.check_suites[].created_at]|min // empty')
+          [ -n "$arrived" ] || { echo "::error::cannot determine when $head reached GitHub"; exit 1; }
+          reviews=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --paginate --jq '.[]' | jq -s .)
+          ok=no
+          for who in $REVIEWERS; do
+            [ "$who" = "$author" ] && continue
+            last=$(jq -r --arg w "$who" '[.[]|select(.user.login==$w and (.state=="APPROVED" or .state=="CHANGES_REQUESTED" or .state=="DISMISSED"))]|last|"\(.state) \(.submitted_at)"' <<<"$reviews")
+            state=${last% *}; at=${last#* }
+            echo "reviewer=$who last=$state@$at head=$head head_arrived=$arrived"
+            [ "$state" = CHANGES_REQUESTED ] && { echo "::error::$who requested changes"; exit 1; }
+            if [ "$state" = APPROVED ] && [[ "$at" > "$arrived" ]]; then ok=yes; fi
+          done
+          [ "$ok" = yes ] || { echo "::error::no independent approval submitted after head $head arrived ($arrived); re-review required (R4-G1)"; exit 1; }
+          echo "R4-G1: fresh approval present for $head"

@@ -40,4 +40,10 @@
 
 - `GET /repos/waslah-app/<repo>/codeowners/errors` يعيد قائمة فارغة.
 - طلب يفتحه أحد الأربعة يبقى `REVIEW_REQUIRED` حتى يوافق واحد من الثلاثة الآخرين على رأسه الحالي.
-- دفعة جديدة على الطلب تُسقط الموافقة (`dismiss_stale_reviews_on_push`).
+- دفعة تغيّر الـdiff تُسقط الموافقة (`dismiss_stale_reviews_on_push`). **لكن دمج main في الفرع دون تغيير الـdiff لا يُسقطها** (R4-G1، مقيس 2026-12-26):
+  يُبقي GitHub الموافقة ويعيد كتابة `commit_id` للمراجعة إلى الرأس الجديد. مثال ذلك core#203: مراجعة 01:39Z تحمل `commit_id=536aced5`
+  المُنشأ في 02:40Z، وتؤكده REST والـtimeline وGraphQL. لذا لا تُعدّ مطابقة `commit_id` للرأس دليلًا.
+- الفحص `approval-freshness` (`.github/workflows/approval-freshness.yml`) يشترط موافقة مستقلة مقدَّمة **بعد** وصول الرأس الحالي
+  إلى GitHub (أقدم `check_suite.created_at` على الـSHA). ليس فحصًا مطلوبًا حتى يضيفه المالك إلى الـruleset، وتفعيله قرار المالك.
+  حدوده: (1) الـworkflow يُقرأ من رأس الطلب في `pull_request`، فطلب يعدّله يُرى تعديله في المراجعة (CODEOWNERS)؛
+  (2) إعادة الفرع إلى SHA سبق وصوله تعيد وقت الوصول الأقدم لذلك المحتوى نفسه.

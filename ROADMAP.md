@@ -5,6 +5,19 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-26 — R4-G1: approval-freshness check (approval must postdate the head)
+
+- Measured: a "merge main into branch" push that leaves the PR diff unchanged keeps the approval, and GitHub
+  rewrites `review.commit_id` to the new head (core#203: review at 01:39Z reports `536aced5`, created 02:40Z).
+  `dismiss_stale_reviews_on_push` does not cover it, and `commit_id == head` is not proof.
+- New `.github/workflows/approval-freshness.yml`: passes only with an independent APPROVED review submitted after
+  the head reached GitHub (earliest check suite on the SHA). Inline script, no checkout, `permissions: {}`, and the job
+  gets `pull-requests: read` and `checks: read` only. Same logic tested read-only on live PRs: core#203 and trust#127
+  pass, while core#205 and tools#59 fail because their heads arrived after the last approval.
+- Not required yet: the ruleset is unchanged, and adding the check is the owner's decision. Controlled test plan:
+  approve head H1, then update the branch with main to get H2. Expect the check to fail on H2 until re-approval.
+  `docs/governance/REVIEW_POLICY.md` is updated.
+
 ## 2026-12-26 — Trust-network export: review fixes (core#204: 204-H1, 204-M1)
 
 - 204-H1: `exportTrustNetwork` and `verifySourceUnchanged` run `SET LOCAL row_security = off` right after `BEGIN`.
