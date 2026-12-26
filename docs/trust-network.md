@@ -120,6 +120,14 @@ survives the deletion of the circle it was given in. The consent entries that
 name an identity are `ON DELETE SET NULL`, so an erased identity leaves the
 record behind with no name on it.
 
+## Export to WASLA Trust (migration step 4)
+
+The graph is frozen in CORE (ADR 0039: every legacy write answers 410 `TRUST_MOVED`). Its
+export to WASLA Trust's own database is `scripts/trust-network-export.mjs`, a read-only exporter
+that translates identity ids through `account_link` and leaves every row with an unlinked end
+frozen here. It has been tested on disposable databases only. See
+[trust-network-export.md](trust-network-export.md).
+
 ## What is out of scope here
 
 - No event is published. Nothing consumes the graph yet, and a contract written
