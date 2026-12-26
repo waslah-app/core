@@ -21,6 +21,8 @@
   (`.github/`, root, `docs/`) instead of a hard-coded list; the verdict runs on `pull_request` only, and the new
   `approval-freshness-retrigger.yml` (`actions: write`) re-runs it on review events. Before this, a failed `pull_request`
   run and a passing `pull_request_review` run under the same name left the PR `UNSTABLE` (0890217b).
+  On `13a9af76` one push started two `pull_request` runs; the retrigger now waits for and re-runs every
+  `pull_request` run on the head (`7d7d112f`).
 
 ## 2026-12-26 — Trust-network export: review fixes (core#204: 204-H1, 204-M1)
 
