@@ -42,6 +42,13 @@ signal semantics → **WASLA Trust**. Plan/Subscription *decisions* for Move Pro
 providers → **WASLA Move Pro** (CORE records billing in the `move_pro` book).
 Message, Support case → open owner decision D-4.
 
+Moving the trust network out (owner directive 2026-12-26 §5, Trust migration plan step 4):
+CORE's five `trust_*` tables (migration 0023) are frozen (ADR 0039) and stay in CORE as the
+source; nothing is deleted. `scripts/trust-network-export.mjs` reads them read-only and
+translates identity ids through `account_link` (`wasla-trust`) so that Trust receives Trust
+account ids only; rows with an unlinked end stay frozen here and are reported. Tested on
+disposable databases only; see `docs/trust-network-export.md`.
+
 ## WASLA Move Pro owns (`waslah-app/move-pro`)
 
 Driver, driver profile/capability/eligibility/availability, Vehicle, Fleet,
