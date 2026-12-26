@@ -59,18 +59,42 @@ DATABASE_URL=postgres://…@127.0.0.1:5432/<disposable copy> \
 DATABASE_URL=… node scripts/trust-network-export.mjs verify-source --report core-report.json
 ```
 
-`verify-source` exits 1 if any of the six tables changed since the export. The CLI refuses a
-non-loopback database host (exit 2) unless `--allow-non-loopback` is given: step 4 is a trial
-on a disposable copy, and running against a shared database is the owner's decision (step 5).
-Both files are written with mode 0600.
+`verify-source` exits 1 if any of the six tables changed since the export. Both files are
+written with mode 0600.
+
+### Guards (review of core#204, 2026-12-26)
+
+- **Row security off, so a filtered role fails instead of exporting nothing.** Migration 0035
+  gives every RLS table without a principal policy the transitional policy
+  `wasla_core_app_transitional`, which admits only `wasla_core_app`. Any other role without
+  BYPASSRLS reads zero rows with no error, so an export would leave as an empty batch and
+  `verify-source` would answer `unchanged: true`. Both `export` and `verify-source` now run
+  `SET LOCAL row_security = off` right after `BEGIN`, so PostgreSQL raises "query would be
+  affected by row-level security policy" and the CLI exits 1. Run it as a superuser or as the
+  owner of the tables.
+- **An empty export is refused.** If every table exports zero rows, `export` exits 1 and writes
+  no file, unless `--allow-empty` says that is expected.
+- **The host is the one pg connects to.** The guard reads the target through pg's own
+  `ConnectionParameters` (pg-connection-string's `parse()` plus `PGHOST`), not through
+  `new URL().hostname`. So `?host=` (which overrides the URL's host), every host of a
+  comma-separated list, and `hostaddr` (query or `PGHOSTADDR`) must all be `127.0.0.1`,
+  `localhost` or `::1`. Unix-socket paths are refused, because the far side of a socket cannot
+  be told from its path. Any refusal exits 2. `--allow-non-loopback` lifts the guard: step 4 is
+  a trial on a disposable copy, and running against a shared database is the owner's decision
+  (step 5).
 
 ## Tests
 
 - `tests/trust-network-export.test.ts` (PostgreSQL; skips without `DATABASE_URL`): only edges
   with both ends linked leave, every frozen row is counted by reason, translation goes through
   `account_link` only, no identity id is in the batch, checksums are reproducible, the export
-  is one read-only transaction and the source snapshot is unchanged afterwards, the CLI writes
-  both files and refuses a non-loopback host.
+  is one read-only transaction with row security off and the source snapshot is unchanged
+  afterwards, the CLI writes both files and refuses a non-loopback host. Since the review: a
+  NOBYPASSRLS role with SELECT on all six tables fails with "query would be affected by
+  row-level security policy" in `export` and `verify-source`, library and CLI; an all-empty
+  export is refused without `--allow-empty`; `?host=`, `?hostaddr=`, host lists, unix sockets
+  and `PGHOST`/`PGHOSTADDR` are refused. All of it runs in CI's "Verify against PostgreSQL" job
+  (the host-guard cases also run without a database).
 - End to end with Trust's importer: Trust `tests/core-live/trust-network-migration.test.ts`
   runs this exporter against the real CORE database that Trust's core-live CI job stands up,
   imports the batch into a disposable Trust database, and checks counts, checksums, re-run,

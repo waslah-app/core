@@ -5,6 +5,19 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-26 — Trust-network export: review fixes (core#204: 204-H1, 204-M1)
+
+- 204-H1: `exportTrustNetwork` and `verifySourceUnchanged` run `SET LOCAL row_security = off` right after `BEGIN`.
+  Under 0035's `wasla_core_app_transitional` policy a NOBYPASSRLS role read zero rows silently, so an export exited 0
+  with an empty batch and `verify-source` said `unchanged: true`. Now both fail with "query would be affected by
+  row-level security policy". An export whose tables are all empty is refused unless `--allow-empty`.
+- 204-M1: `assertDisposableHost` reads the target through pg's `ConnectionParameters` (the parser `pg.Client` uses),
+  so `?host=`, multi-host lists, `hostaddr` and `PGHOST`/`PGHOSTADDR` are checked; unix-socket paths are refused.
+- Tests (`tests/trust-network-export.test.ts`, now 10, all in CI): a NOBYPASSRLS role with SELECT fails in library
+  and CLI for export and verify-source; empty export refused, allowed with the flag; `?host=`, `?hostaddr=`, host
+  lists, sockets and environment hosts refused. Docs: `docs/trust-network-export.md`, `docs/test-partition.md`.
+  Tested on disposable databases only.
+
 ## 2026-12-26 — Trust-network export for WASLA Trust (migration step 4, disposable databases only)
 
 - Owner directive 2026-12-26 §5. `scripts/lib/trust-network-export.mjs` + CLI `scripts/trust-network-export.mjs`: reads

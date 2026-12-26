@@ -15,7 +15,7 @@
  */
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -24,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   assertDisposableHost,
   canonicalLine,
+  connectionTargets,
   exportTrustNetwork,
   sourceRowKey,
   tableChecksum,
@@ -221,11 +222,12 @@ describe.skipIf(!DATABASE_URL)("trust-network export (CORE translates identity i
     }
   });
 
-  it("only reads: one read-only snapshot transaction, and the source snapshot is unchanged afterwards", async () => {
+  it("only reads: one read-only snapshot transaction with row security off, and the source snapshot is unchanged afterwards", async () => {
     statements.length = 0;
     const { coreReport } = await exportTrustNetwork(recording(), { asOf: AS_OF });
     expect(statements[0]).toBe("begin isolation level repeatable read read only");
-    for (const s of statements.slice(1)) expect(s.trim()).toMatch(/^(select|commit)\b/);
+    expect(statements[1]).toBe("set local row_security = off");
+    for (const s of statements.slice(2)) expect(s.trim()).toMatch(/^(select|commit)\b/);
     expect((await verifySourceUnchanged(client, coreReport)).unchanged).toBe(true);
 
     // The snapshot is a real detector: one changed timestamp is caught.
@@ -257,6 +259,85 @@ describe.skipIf(!DATABASE_URL)("trust-network export (CORE translates identity i
       await expect(
         run(process.execPath, ["scripts/trust-network-export.mjs", "export", "--batch", batch, "--report", report], { cwd: ROOT, env: { ...env, DATABASE_URL: remote.toString() } }),
       ).rejects.toMatchObject({ code: 2 });
+
+      // The same refusal when only the query string points elsewhere: pg connects to ?host=.
+      const sneaky = `${DATABASE_URL}${DATABASE_URL!.includes("?") ? "&" : "?"}host=db.prod.example.invalid`;
+      await expect(
+        run(process.execPath, ["scripts/trust-network-export.mjs", "export", "--batch", batch, "--report", report], { cwd: ROOT, env: { ...env, DATABASE_URL: sneaky } }),
+      ).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining("db.prod.example.invalid") });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("row security (0035): a NOBYPASSRLS role with SELECT fails loudly instead of exporting an empty batch", async () => {
+    // Migration 0035's transitional policy admits only wasla_core_app, so any other role without
+    // BYPASSRLS reads zero rows with no error. That is the hazard: shown first, then refused.
+    const role = `tne_rls_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    const tables = ["trust_relationship", "trust_circle", "trust_circle_member", "trust_consent_log", "trust_endorsement", "account_link"];
+    await client.query(`create role ${role} nologin nosuperuser nobypassrls`);
+    try {
+      await client.query(`grant usage on schema public to ${role}`);
+      await client.query(`grant select on ${tables.join(", ")} to ${role}`);
+      const asSuperuser = (await client.query(`select count(*)::int as n from trust_relationship`)).rows[0].n as number;
+      expect(asSuperuser).toBeGreaterThan(0);
+
+      await client.query(`set role ${role}`);
+      try {
+        const asRole = (await client.query(`select count(*)::int as n from trust_relationship`)).rows[0].n as number;
+        expect(asRole).toBe(0); // the silent filter the exporter must not trust
+        await expect(exportTrustNetwork(client, { asOf: AS_OF })).rejects.toThrow(/query would be affected by row-level security policy/);
+        await expect(exportTrustNetwork(client, { asOf: AS_OF, allowEmpty: true })).rejects.toThrow(/query would be affected by row-level security policy/);
+      } finally {
+        await client.query("reset role");
+      }
+      // verify-source runs the same snapshot and fails the same way (not "unchanged: true").
+      const { coreReport } = await exportTrustNetwork(client, { asOf: AS_OF });
+      await client.query(`set role ${role}`);
+      try {
+        await expect(verifySourceUnchanged(client, coreReport)).rejects.toThrow(/query would be affected by row-level security policy/);
+      } finally {
+        await client.query("reset role");
+      }
+
+      // The CLI, connected as that role (`-c role=…`), exits non-zero with the same message.
+      const dir = mkdtempSync(join(tmpdir(), "trust-export-rls-"));
+      try {
+        const sep = DATABASE_URL!.includes("?") ? "&" : "?";
+        const asRoleUrl = `${DATABASE_URL}${sep}options=${encodeURIComponent(`-c role=${role}`)}`;
+        const args = ["scripts/trust-network-export.mjs", "export", "--batch", join(dir, "b.json"), "--report", join(dir, "r.json"), "--as-of", AS_OF];
+        await expect(run(process.execPath, args, { cwd: ROOT, env: { ...process.env, DATABASE_URL: asRoleUrl } })).rejects.toMatchObject({
+          code: 1,
+          stderr: expect.stringContaining("query would be affected by row-level security policy"),
+        });
+        writeFileSync(join(dir, "r.json"), JSON.stringify(coreReport));
+        await expect(
+          run(process.execPath, ["scripts/trust-network-export.mjs", "verify-source", "--report", join(dir, "r.json")], { cwd: ROOT, env: { ...process.env, DATABASE_URL: asRoleUrl } }),
+        ).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("query would be affected by row-level security policy") });
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    } finally {
+      await client.query(`drop owned by ${role}`);
+      await client.query(`drop role ${role}`);
+    }
+  });
+
+  // Last in this block: it empties the five trust_* tables the cases above read.
+  it("refuses an export in which every table is empty unless --allow-empty", async () => {
+    await client.query(`truncate trust_consent_log, trust_endorsement, trust_circle_member, trust_circle, trust_relationship`);
+    await expect(exportTrustNetwork(client, { asOf: AS_OF })).rejects.toThrow(/every table exported zero rows/);
+    const allowed = await exportTrustNetwork(client, { asOf: AS_OF, allowEmpty: true });
+    expect(Object.values(allowed.batch.counts)).toEqual([0, 0, 0, 0, 0]);
+
+    const dir = mkdtempSync(join(tmpdir(), "trust-export-empty-"));
+    try {
+      const args = ["scripts/trust-network-export.mjs", "export", "--batch", join(dir, "b.json"), "--report", join(dir, "r.json"), "--as-of", AS_OF];
+      const env = { ...process.env, DATABASE_URL };
+      await expect(run(process.execPath, args, { cwd: ROOT, env })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("--allow-empty") });
+      expect(existsSync(join(dir, "b.json"))).toBe(false);
+      const ok = await run(process.execPath, [...args, "--allow-empty"], { cwd: ROOT, env });
+      expect(JSON.parse(ok.stdout).exported).toEqual({ relationships: 0, circles: 0, circle_members: 0, consent_log: 0, endorsements: 0 });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -269,5 +350,38 @@ describe("trust-network export host guard", () => {
     expect(() => assertDisposableHost("postgres://u:p@localhost/x")).not.toThrow();
     expect(() => assertDisposableHost("postgres://u:p@prod.example.invalid/x")).toThrow(/non-loopback/);
     expect(() => assertDisposableHost("postgres://u:p@prod.example.invalid/x", { allowNonLoopback: true })).not.toThrow();
+  });
+
+  it("reads the host the way pg connects: ?host=, ?hostaddr=, host lists and unix sockets are refused", () => {
+    // pg's own parser: ?host= overrides the authority, so the connection goes to prod.
+    expect(connectionTargets("postgres://u:p@127.0.0.1:5432/core?host=db.prod.example.com").hosts).toEqual(["db.prod.example.com"]);
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?host=db.prod.example.com")).toThrow(/non-loopback database host 'db.prod.example.com'/);
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?hostaddr=10.0.0.5")).toThrow(/non-loopback database hostaddr '10.0.0.5'/);
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?hostaddr=127.0.0.1,10.0.0.5")).toThrow(/hostaddr '10.0.0.5'/);
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1,db.prod.example.com:5432/core")).toThrow(/non-loopback database host 'db.prod.example.com'/);
+    expect(() => assertDisposableHost("postgres://u:p@localhost:5432/core?host=127.0.0.1,db.prod.example.com")).toThrow(/db.prod.example.com/);
+    expect(() => assertDisposableHost("postgres://u:p@%2Fvar%2Frun%2Fpostgresql/core")).toThrow(/unix-socket/);
+    expect(() => assertDisposableHost("postgres://u:p@localhost/core?host=/cloudsql/proj:region:db")).toThrow(/unix-socket/);
+    expect(() => assertDisposableHost("socket:/var/run/postgresql?db=core")).toThrow(/unix-socket/);
+    expect(() => assertDisposableHost("postgres://u:p@[::1]:5432/core")).not.toThrow();
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?hostaddr=127.0.0.1")).not.toThrow();
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?host=db.prod.example.com", { allowNonLoopback: true })).not.toThrow();
+  });
+
+  it("an empty URL host falls back to PGHOST / PGHOSTADDR, and those are checked too", () => {
+    const saved = { PGHOST: process.env["PGHOST"], PGHOSTADDR: process.env["PGHOSTADDR"] };
+    try {
+      process.env["PGHOST"] = "db.prod.example.com";
+      expect(() => assertDisposableHost("postgres:///core")).toThrow(/db.prod.example.com/);
+      process.env["PGHOST"] = "127.0.0.1";
+      expect(() => assertDisposableHost("postgres:///core")).not.toThrow();
+      process.env["PGHOSTADDR"] = "10.0.0.5";
+      expect(() => assertDisposableHost("postgres://u:p@127.0.0.1/core")).toThrow(/hostaddr '10.0.0.5'/);
+    } finally {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 });

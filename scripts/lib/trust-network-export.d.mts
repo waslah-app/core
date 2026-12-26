@@ -53,10 +53,13 @@ export declare function sourceRowKey(table: BatchTable, row: Record<string, unkn
 export declare function sourceSnapshot(client: Client): Promise<Snapshot>;
 export declare function exportTrustNetwork(
   client: Client,
-  options?: { asOf?: string; exportId?: string; now?: () => Date },
+  options?: { asOf?: string; exportId?: string; now?: () => Date; allowEmpty?: boolean },
 ): Promise<{ batch: Batch; batchText: string; batchSha256: string; coreReport: CoreReport }>;
 export declare function verifySourceUnchanged(
   client: Client,
   coreReport: CoreReport,
 ): Promise<{ unchanged: boolean; differences: string[]; snapshot: Snapshot }>;
 export declare function assertDisposableHost(url: string, options?: { allowNonLoopback?: boolean }): void;
+export declare class EmptyExportError extends Error {}
+export declare const LOOPBACK_HOSTS: readonly string[];
+export declare function connectionTargets(url: string): { hosts: string[]; hostaddrs: string[] };

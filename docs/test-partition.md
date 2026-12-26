@@ -269,3 +269,10 @@ tables, so the truncation is what makes its exact counts valid; files in one wor
 another, so no other file writes during it. Its source-unchanged case takes the snapshot and
 compares it inside the same test. Locally on 2026-12-26 the full `npm test` passed with this file
 in it (suite pass: 107 files, 2811 passed, 3 skipped; cluster pass: 1 passed).
+
+The row-security case in the same file (2026-12-26, review of core#204) creates one cluster-wide
+role, `tne_rls_<random>`, `NOLOGIN NOBYPASSRLS`, grants it `SELECT` on the six tables in the worker
+database only, enters it with `SET ROLE` (and, for the CLI, `options=-c role=…`) rather than logging
+in, and drops it with `DROP OWNED BY` in a `finally`. The random name keeps it from colliding with
+`tests/runtime-roles.test.ts` or `tests/rls-principal-batch1.test.ts`, which change other roles in the
+same pass. The empty-export case runs last in its block because it truncates the five `trust_*` tables.

@@ -30,6 +30,7 @@
  * owner can act on them, and it is never sent to Trust.
  */
 import { createHash, randomUUID } from "node:crypto";
+import ConnectionParameters from "pg/lib/connection-parameters.js";
 
 export const BATCH_FORMAT = "wasla.trust-network-export.v1";
 export const REPORT_FORMAT = "wasla.trust-network-export-report.v1";
@@ -151,8 +152,11 @@ function bump(counter, reason) {
  * Reads, translates and returns `{ batch, batchText, batchSha256, coreReport }`.
  * `client` is a connected `pg.Client`; this function opens and closes its own transaction.
  */
-export async function exportTrustNetwork(client, { asOf = undefined, exportId = randomUUID(), now = () => new Date() } = {}) {
-  await client.query("begin isolation level repeatable read read only");
+export async function exportTrustNetwork(
+  client,
+  { asOf = undefined, exportId = randomUUID(), now = () => new Date(), allowEmpty = false } = {},
+) {
+  await beginReadOnlySnapshot(client);
   try {
     const asOfText = (
       await client.query(`select ${ts("coalesce($1::timestamptz, now())")} as as_of`, [asOf ?? null])
@@ -374,6 +378,12 @@ export async function exportTrustNetwork(client, { asOf = undefined, exportId = 
       checksums,
       ...out,
     };
+    // An export with nothing in it is far more often a wrong database, a wrong role or a wrong
+    // `as_of` than a real empty network, so it is refused unless the caller says it is expected.
+    if (!allowEmpty && Object.keys(FIELDS).every((t) => out[t].length === 0)) {
+      const source = Object.fromEntries(Object.keys(FIELDS).map((t) => [t, counts[t].source]));
+      throw new EmptyExportError(`export refused: every table exported zero rows (source rows ${JSON.stringify(source)}); pass --allow-empty if that is expected`);
+    }
     const batchText = `${JSON.stringify(batch, null, 1)}\n`;
 
     // The rule this whole step rests on: no CORE identity id leaves CORE.
@@ -403,7 +413,7 @@ export async function exportTrustNetwork(client, { asOf = undefined, exportId = 
 
 /** Compares a fresh snapshot with the one an earlier export recorded. */
 export async function verifySourceUnchanged(client, coreReport) {
-  await client.query("begin isolation level repeatable read read only");
+  await beginReadOnlySnapshot(client);
   try {
     const now = await sourceSnapshot(client);
     await client.query("commit");
@@ -417,10 +427,74 @@ export async function verifySourceUnchanged(client, coreReport) {
   }
 }
 
-/** Only a loopback database unless the caller says otherwise (step 4 runs on a disposable copy). */
+/** Refused because every table exported zero rows (see `allowEmpty`). */
+export class EmptyExportError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "EmptyExportError";
+  }
+}
+
+/**
+ * One read-only snapshot with row security off. Migration 0035 gives every RLS table without a
+ * principal policy the transitional policy `wasla_core_app_transitional`, which admits only
+ * `wasla_core_app`: any other role without BYPASSRLS reads **zero rows, silently**, and an export
+ * would leave with an empty batch and a snapshot that "did not change". With
+ * `row_security = off`, PostgreSQL raises "query would be affected by row-level security policy"
+ * instead, so the export runs as a role that really sees every row (a superuser or the table
+ * owner) or not at all.
+ */
+async function beginReadOnlySnapshot(client) {
+  await client.query("begin isolation level repeatable read read only");
+  await client.query("set local row_security = off");
+}
+
+export const LOOPBACK_HOSTS = Object.freeze(["127.0.0.1", "localhost", "::1"]);
+
+function queryParams(url) {
+  const q = url.indexOf("?");
+  return new URLSearchParams(q >= 0 ? url.slice(q + 1) : "");
+}
+
+/**
+ * Where `pg` will really connect, read the way `pg.Client` reads it: through pg's own
+ * `ConnectionParameters` (pg-connection-string's `parse()` plus PGHOST and the other
+ * environment defaults), not through `new URL().hostname`. `?host=` overrides the URL's host
+ * there, a comma list is several hosts, and a value starting with `/` is a unix-socket
+ * directory. `hostaddr` (query or PGHOSTADDR) is not used by pg's JavaScript client but is by
+ * libpq, so it is reported too and must be loopback as well.
+ */
+export function connectionTargets(url) {
+  const params = new ConnectionParameters(url);
+  const hosts = String(params.host ?? "")
+    .split(",")
+    .map((h) => h.trim().replace(/^\[(.+)\]$/, "$1"));
+  const hostaddrs = [...queryParams(url).getAll("hostaddr"), ...(process.env.PGHOSTADDR ? [process.env.PGHOSTADDR] : [])]
+    .flatMap((v) => v.split(","))
+    .map((h) => h.trim().replace(/^\[(.+)\]$/, "$1"));
+  return { hosts, hostaddrs };
+}
+
+/**
+ * Only loopback TCP unless the caller says otherwise (step 4 runs on a disposable copy). Every
+ * host of a multi-host list and every hostaddr must be loopback; a unix-socket path is refused
+ * because the socket's far side cannot be told from the path (it may be a proxy to anywhere).
+ */
 export function assertDisposableHost(url, { allowNonLoopback = false } = {}) {
-  const host = new URL(url).hostname;
-  if (!allowNonLoopback && !["127.0.0.1", "localhost", "::1", "[::1]"].includes(host)) {
-    throw new Error(`refusing non-loopback database host '${host}' (step 4 runs on a disposable copy; see the migration plan)`);
+  if (allowNonLoopback) return;
+  let targets;
+  try {
+    targets = connectionTargets(url);
+  } catch (error) {
+    throw new Error(`refusing a database URL that cannot be parsed (${error.message})`);
+  }
+  for (const host of targets.hosts) {
+    if (host.startsWith("/")) throw new Error(`refusing unix-socket database host '${host}' (only loopback TCP; step 4 runs on a disposable copy)`);
+    if (!LOOPBACK_HOSTS.includes(host)) {
+      throw new Error(`refusing non-loopback database host '${host}' (step 4 runs on a disposable copy; see the migration plan)`);
+    }
+  }
+  for (const addr of targets.hostaddrs) {
+    if (!LOOPBACK_HOSTS.includes(addr)) throw new Error(`refusing non-loopback database hostaddr '${addr}' (step 4 runs on a disposable copy)`);
   }
 }
