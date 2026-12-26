@@ -32,11 +32,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
           pr=$(gh api "repos/$REPO/pulls/$PR")
           head=$(jq -r .head.sha <<<"$pr"); author=$(jq -r .user.login <<<"$pr")
+          # 206-L4: base from the live PR, not the event payload — a retrigger re-runs the original run, whose
+          #   payload keeps the old base after a stacked PR is retargeted to main.
+          BASE_REF=$(jq -r .base.ref <<<"$pr")
+          [ -n "$BASE_REF" ] && [ "$BASE_REF" != null ] || { echo "::error::cannot read the PR base branch"; exit 1; }
           # 206-L2: reviewers = users in CODEOWNERS of the BASE branch (a PR cannot add itself as reviewer).
           #   GitHub reads the first of .github/, root, docs/ (Market keeps it at the root).
           co=""

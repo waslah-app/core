@@ -23,6 +23,11 @@
   run and a passing `pull_request_review` run under the same name left the PR `UNSTABLE` (0890217b).
   On `13a9af76` one push started two `pull_request` runs; the retrigger now waits for and re-runs every
   `pull_request` run on the head (`7d7d112f`).
+- Controlled test (cycles 6-7): no approval → fail; approval → retrigger → pass, CLEAN; empty commit `9ee065b6` → fail
+  while `reviewDecision` stayed APPROVED (run 51921725871). Before re-approval the PR was `UNSTABLE`, not `BLOCKED`:
+  the check does not block a merge until the owner makes it required.
+- Review 206-L4 (cycle 8): the base branch is read from the live PR (`base.ref`), not the event payload, so a stacked
+  PR retargeted to main reads CODEOWNERS from main on a retrigger. 206-I1/206-I2 recorded in `REVIEW_POLICY.md`.
 
 ## 2026-12-26 — Trust-network export: review fixes (core#204: 204-H1, 204-M1)
 
