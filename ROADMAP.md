@@ -37,6 +37,16 @@
   import endpoint (file batch instead); no cut-over. Docs: `docs/trust-network-export.md`, `docs/data-ownership.md`,
   `docs/trust-network.md`, `docs/test-partition.md`.
 
+## 2026-12-26 — CodeQL code scanning (owner directive 2026-12-26, item 4)
+
+- New `.github/workflows/codeql.yml` for `actions` and `javascript-typescript` (`build-mode: none`,
+  `security-extended`). It runs on PRs and pushes to `main` and weekly. `permissions: {}`; only `analyze` gets
+  `contents: read` and `security-events: write`. Actions are pinned to full SHAs (checkout `3d3c42e5…`,
+  codeql-action `536ab0cf…` v4.39.7).
+- Before: `code-scanning/default-setup` = `not-configured`, `code-scanning/analyses` = 404 (2026-12-26).
+- It is not a required check, and the ruleset is unchanged. The workflow existing is not proof that scanning works;
+  the proof is analyses on `refs/heads/main` after the merge (`docs/governance/CODE_SCANNING.md`).
+
 ## 2026-12-26 — Remote branch inventory, read-only (WR-94 method)
 
 - `docs/governance/BRANCH_INVENTORY_2026-12-26.md`: 121 remote branches other than main at `da9e2c5e`, classified
