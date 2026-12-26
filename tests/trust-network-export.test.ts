@@ -355,11 +355,11 @@ describe("trust-network export host guard", () => {
   it("reads the host the way pg connects: ?host=, ?hostaddr=, host lists and unix sockets are refused", () => {
     // pg's own parser: ?host= overrides the authority, so the connection goes to prod.
     expect(connectionTargets("postgres://u:p@127.0.0.1:5432/core?host=db.prod.example.com").hosts).toEqual(["db.prod.example.com"]);
-    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?host=db.prod.example.com")).toThrow(/non-loopback database host 'db.prod.example.com'/);
-    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?hostaddr=10.0.0.5")).toThrow(/non-loopback database hostaddr '10.0.0.5'/);
-    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?hostaddr=127.0.0.1,10.0.0.5")).toThrow(/hostaddr '10.0.0.5'/);
-    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1,db.prod.example.com:5432/core")).toThrow(/non-loopback database host 'db.prod.example.com'/);
-    expect(() => assertDisposableHost("postgres://u:p@localhost:5432/core?host=127.0.0.1,db.prod.example.com")).toThrow(/db.prod.example.com/);
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?host=db.prod.example.com")).toThrow("non-loopback database host 'db.prod.example.com'");
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?hostaddr=10.0.0.5")).toThrow("non-loopback database hostaddr '10.0.0.5'");
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1:5432/core?hostaddr=127.0.0.1,10.0.0.5")).toThrow("hostaddr '10.0.0.5'");
+    expect(() => assertDisposableHost("postgres://u:p@127.0.0.1,db.prod.example.com:5432/core")).toThrow("non-loopback database host 'db.prod.example.com'");
+    expect(() => assertDisposableHost("postgres://u:p@localhost:5432/core?host=127.0.0.1,db.prod.example.com")).toThrow("db.prod.example.com");
     expect(() => assertDisposableHost("postgres://u:p@%2Fvar%2Frun%2Fpostgresql/core")).toThrow(/unix-socket/);
     expect(() => assertDisposableHost("postgres://u:p@localhost/core?host=/cloudsql/proj:region:db")).toThrow(/unix-socket/);
     expect(() => assertDisposableHost("socket:/var/run/postgresql?db=core")).toThrow(/unix-socket/);
@@ -372,11 +372,11 @@ describe("trust-network export host guard", () => {
     const saved = { PGHOST: process.env["PGHOST"], PGHOSTADDR: process.env["PGHOSTADDR"] };
     try {
       process.env["PGHOST"] = "db.prod.example.com";
-      expect(() => assertDisposableHost("postgres:///core")).toThrow(/db.prod.example.com/);
+      expect(() => assertDisposableHost("postgres:///core")).toThrow("db.prod.example.com");
       process.env["PGHOST"] = "127.0.0.1";
       expect(() => assertDisposableHost("postgres:///core")).not.toThrow();
       process.env["PGHOSTADDR"] = "10.0.0.5";
-      expect(() => assertDisposableHost("postgres://u:p@127.0.0.1/core")).toThrow(/hostaddr '10.0.0.5'/);
+      expect(() => assertDisposableHost("postgres://u:p@127.0.0.1/core")).toThrow("hostaddr '10.0.0.5'");
     } finally {
       for (const [k, v] of Object.entries(saved)) {
         if (v === undefined) delete process.env[k];
