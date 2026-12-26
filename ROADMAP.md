@@ -5,6 +5,25 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-26 — Trust-network export for WASLA Trust (migration step 4, disposable databases only)
+
+- Owner directive 2026-12-26 §5. `scripts/lib/trust-network-export.mjs` + CLI `scripts/trust-network-export.mjs`: reads
+  the five frozen `trust_*` tables (0023) in one `REPEATABLE READ READ ONLY` transaction, translates every
+  `identity_id` through `account_link` (`wasla-trust`, `active`) only, and writes a batch with Trust account ids only
+  (`wasla.trust-network-export.v1`, per-table counts and content checksums) plus a CORE-internal report (frozen rows
+  by reason, source snapshot checksum). `verify-source` proves afterwards that the source did not change. Refuses a
+  non-loopback database host unless `--allow-non-loopback`.
+- Rows with an unlinked end, non-mutual endorsements and invitations expired at `as_of` stay frozen in CORE and are
+  listed by reason. Nothing in CORE is deleted, dropped or altered.
+- Tests: `tests/trust-network-export.test.ts` (6, PostgreSQL). Legacy writes already answer 410 `TRUST_MOVED`
+  (`tests/trust.test.ts`, ADR 0039). The end-to-end run with Trust's importer is Trust's
+  `tests/core-live/trust-network-migration.test.ts`, which needs Trust's Core pin moved past this PR to run in CI.
+- Locally (PostgreSQL 18, Node 26): `npm test` suite pass 107 files, 2811 passed, 3 skipped; cluster pass 1 passed;
+  `typecheck`, `check:governance`, `check:test-partition`, `check:contracts`, `check:migrations` pass.
+- Not done: no run against any non-disposable database (there is no CORE or Trust deployment, OPS-1); no HTTP
+  import endpoint (file batch instead); no cut-over. Docs: `docs/trust-network-export.md`, `docs/data-ownership.md`,
+  `docs/trust-network.md`, `docs/test-partition.md`.
+
 ## 2026-12-26 — Remote branch inventory, read-only (WR-94 method)
 
 - `docs/governance/BRANCH_INVENTORY_2026-12-26.md`: 121 remote branches other than main at `da9e2c5e`, classified

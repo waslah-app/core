@@ -259,3 +259,13 @@ or international form, but nine digits in a row fit only a UUID's last group
 (p < 1e-10 per id). Same cause and fix as Trust #95. The test is unchanged
 otherwise and runs on both backends.
 
+## The trust-network export test truncates only what it lists, then seeds its own world
+
+`tests/trust-network-export.test.ts` (2026-12-26, migration step 4) runs in the suite pass and skips
+without `DATABASE_URL`. Like the other files in a worker database it truncates the tables it lists
+(the five `trust_*` tables, `account_link_review_case`, `account_link` and `identity`, cascading) and
+then seeds synthetic identities, links and `trust_*` rows with random ids. The export reads whole
+tables, so the truncation is what makes its exact counts valid; files in one worker run one after
+another, so no other file writes during it. Its source-unchanged case takes the snapshot and
+compares it inside the same test. Locally on 2026-12-26 the full `npm test` passed with this file
+in it (suite pass: 107 files, 2811 passed, 3 skipped; cluster pass: 1 passed).
