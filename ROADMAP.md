@@ -5,6 +5,18 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-28 — doc-gate engine 1.0.1: pin the fingerprints (step 1 of 2; CodeQL #2)
+
+**Why:** CodeQL `js/regex-injection` (#2) at `tools/doc-gate/doc-gate.mjs:234`. The override rule builds
+`new RegExp(`#${prNumber}\\b`)` from `--pr` without checking it is an integer. Measured locally on `fb3a15b5`: with
+`--pr '\d+'` an owner override whose ledger entry names a different PR (#8) is accepted (exit 0). The workflow passes
+`github.event.pull_request.number`, so this is not reachable from a PR body today; the flaw is in the engine's contract.
+**What:** `tools/doc-gate/WORKFLOW_PINS.json` `verifier` accepts the sha256 of engine 1.0.1 (`179e321d…`) and of
+`policy.json` with `engineVersion: 1.0.1` (`19b16af1…`), next to the current hashes. No gate file changes here. Step 2:
+`--pr` must be a positive integer or the engine exits 2 (fail-closed), and the pattern accepts digits only.
+**Verification:** step-2 bytes over this branch: `node --test tools/doc-gate/` 81/81; the two new tests fail on 1.0.0.
+Market, Move Pro and Trust follow with the same two steps (their own `policy.json` hashes).
+
 ## 2026-12-26 — R4-G1: approval-freshness check (approval must postdate the head)
 
 - Measured: a "merge main into branch" push that leaves the PR diff unchanged keeps the approval, and GitHub
