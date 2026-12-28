@@ -5,6 +5,19 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-28 — AF-CORE-01 (#210): approval-freshness measures arrival to THIS PR
+
+- Before: arrival = earliest `check_suite.created_at` on the SHA (arrival to GitHub). An approval given after the
+  SHA was pushed elsewhere, or before a branch was reset back to it, could pass (FACT by reading the code; live
+  reachability NOT VERIFIED). The check is required in Core; GitHub keeps approvals across diff-neutral pushes
+  (core#203), so the ruleset alone is not a guarantee.
+- Now: the latest of (a) that, (b) the latest `pull_request` run of this workflow on the SHA whose `pull_requests[]`
+  lists this PR, (c) this run, which must be a `pull_request` run on the current head (fail-closed otherwise). Same
+  block as trust#139, market#143, move-pro#127, tools#64 after the PR-isolation review. Adds `actions: read`.
+- New `.github/approval-freshness-selftest.sh` + `approval-freshness-selftest.yml` (not required): 16 cases,
+  `main` 8/16, this 16/16 (FACT, local). Core keeps failing when no fresh approval exists.
+- No change to the ruleset, the required check name, or CODEOWNERS.
+
 ## 2026-12-26 — R4-G1: approval-freshness check (approval must postdate the head)
 
 - Measured: a "merge main into branch" push that leaves the PR diff unchanged keeps the approval, and GitHub
