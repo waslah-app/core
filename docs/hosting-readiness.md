@@ -256,4 +256,4 @@ or secret changes.
 
 ## Image pins (PR #167, 2026-12-17)
 
-Every `FROM` in `Dockerfile` and every `image:` in `deploy/compose.yaml` is pinned `tag@sha256:<digest>`; `scripts/check-image-pins.mjs` (CI `verify`, 10-case self-test) fails on any unpinned reference. Pinned: `node:26-bookworm-slim@sha256:4a580776…ba2f` (×2), `postgres:17@sha256:97fb5337…f1a9` (×2), `caddy:2@sha256:ba5419d5…4ab7`. To move a pin: resolve the new digest from the registry, change tag and digest together, run `node scripts/check-image-pins.mjs`.
+Every `FROM` in `Dockerfile` and every `image:` in `deploy/compose.yaml` is pinned `tag@sha256:<digest>`; `scripts/check-image-pins.mjs` (CI `verify`, 16-case self-test) fails on any unpinned reference. Pinned: `node:26-bookworm-slim@sha256:91800df0…e214` (×2; moved by #212, and the CI mirror pull in `ci.yml` must carry the same digest — `check-image-pins.mjs` fails otherwise), `postgres:17@sha256:97fb5337…f1a9` (×2), `caddy:2@sha256:ba5419d5…4ab7`. To move a pin: resolve the new digest from the registry, change tag and digest together, run `node scripts/check-image-pins.mjs`.

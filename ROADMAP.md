@@ -5,6 +5,20 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-29 — DEP-212-01: CI's mirror pull carries the Dockerfile's node digest (#212)
+
+- Measured on `3dff29d1` (dependabot): `Dockerfile` moved to `node:26-bookworm-slim@sha256:91800df0…e214`, but
+  `.github/workflows/ci.yml:341` still pulled `mirror.gcr.io/library/node@sha256:4a580776…ba2f`. The tagged image
+  did not match the `FROM` digest, so the build fetched the base from Docker Hub (job 161468766982) and the mirror
+  path was not exercised (FACT from the reviewer's log reading; not re-measured here).
+- `ci.yml:341` now pulls `@sha256:91800df0…e214`; `docs/hosting-readiness.md` names it.
+- `scripts/check-image-pins.mjs` (CI `verify`) adds `mirrorProblems`: every `mirror.gcr.io/library/<image>@sha256:<d>`
+  in `ci.yml` must equal a pinned `FROM` in `Dockerfile` or `image:` in `deploy/compose.yaml`; no mirror pull at all
+  also fails. Self-test 10 → 16 cases. On the old digest the gate exits 1 (`ci.yml:341 … differs from the pinned
+  node (91800df0…)`), on this branch 0. Mutations: digest compare off, unknown image accepted, no-mirror accepted —
+  all killed by the self-test; disabling the tree check is caught only by the tree run, not the self-test.
+- Not changed: the historical 2026-12-17 entry below still names `4a580776…` as the digest pinned then.
+
 ## 2026-12-26 — R4-G1: approval-freshness check (approval must postdate the head)
 
 - Measured: a "merge main into branch" push that leaves the PR diff unchanged keeps the approval, and GitHub
