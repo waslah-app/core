@@ -19,6 +19,44 @@
   all killed by the self-test; disabling the tree check is caught only by the tree run, not the self-test.
 - Not changed: the historical 2026-12-17 entry below still names `4a580776…` as the digest pinned then.
 
+## 2026-12-28 — AF-ISO-02: the retrigger re-runs only this PR's runs
+
+- Measured (tools#66, `dda65007`): two PRs on one SHA each have a `pull_request` run and an `approval-freshness`
+  check-run. The retrigger re-ran every run on the SHA, so a review on one PR also re-ran the other PR's run, even
+  after that PR was closed. In Core, where the check is required, that run could fail on the shared SHA (HYPOTHESIS).
+- `approval-freshness-retrigger.yml` now re-runs only runs whose `pull_requests[]` lists the reviewed PR (number
+  validated as `^[1-9][0-9]*$`). `pull_requests[]` is live: closed and merged PRs drop out (FACT: the runs of tools#65
+  and #66 on `dda65007` return `[]`). No change to `approval-freshness.yml`, the ruleset, or the required check.
+- New self-test `.github/approval-freshness-retrigger-selftest.sh` (7 cases) and its workflow (not required): this fix
+  7/7, the previous version 3/7 (FACT locally). Limit recorded in `docs/governance/REVIEW_POLICY.md`: the other PR's
+  last check-run stays on the SHA, and which one the ruleset uses is NOT VERIFIED; to be measured by repeating #66 here.
+- Merge order: after core#211 (`strict_required_status_checks_policy: true`; merging first would put #211 behind main).
+
+## 2026-12-28 — AF-CORE-01 (#210): approval-freshness measures arrival to THIS PR
+
+- Before: arrival = earliest `check_suite.created_at` on the SHA (arrival to GitHub). An approval given after the
+  SHA was pushed elsewhere, or before a branch was reset back to it, could pass (FACT by reading the code; live
+  reachability NOT VERIFIED). The check is required in Core; GitHub keeps approvals across diff-neutral pushes
+  (core#203), so the ruleset alone is not a guarantee.
+- Now: the latest of (a) that, (b) the latest `pull_request` run of this workflow on the SHA whose `pull_requests[]`
+  lists this PR, (c) this run, which must be a `pull_request` run on the current head (fail-closed otherwise). Same
+  block as trust#139, market#143, move-pro#127, tools#64 after the PR-isolation review. Adds `actions: read`.
+- New `.github/approval-freshness-selftest.sh` + `approval-freshness-selftest.yml` (not required): 16 cases,
+  `main` 8/16, this 16/16 (FACT, local). Core keeps failing when no fresh approval exists.
+- No change to the ruleset, the required check name, or CODEOWNERS.
+
+## 2026-12-28 — doc-gate engine 1.0.1: pin the fingerprints (step 1 of 2; CodeQL #2)
+
+**Why:** CodeQL `js/regex-injection` (#2) at `tools/doc-gate/doc-gate.mjs:234`. The override rule builds
+`new RegExp(`#${prNumber}\\b`)` from `--pr` without checking it is an integer. Measured locally on `fb3a15b5`: with
+`--pr '\d+'` an owner override whose ledger entry names a different PR (#8) is accepted (exit 0). The workflow passes
+`github.event.pull_request.number`, so this is not reachable from a PR body today; the flaw is in the engine's contract.
+**What:** `tools/doc-gate/WORKFLOW_PINS.json` `verifier` accepts the sha256 of engine 1.0.1 (`179e321d…`) and of
+`policy.json` with `engineVersion: 1.0.1` (`19b16af1…`), next to the current hashes. No gate file changes here. Step 2:
+`--pr` must be a positive integer or the engine exits 2 (fail-closed), and the pattern accepts digits only.
+**Verification:** step-2 bytes over this branch: `node --test tools/doc-gate/` 81/81; the two new tests fail on 1.0.0.
+Market, Move Pro and Trust follow with the same two steps (their own `policy.json` hashes).
+
 ## 2026-12-26 — R4-G1: approval-freshness check (approval must postdate the head)
 
 - Measured: a "merge main into branch" push that leaves the PR diff unchanged keeps the approval, and GitHub
