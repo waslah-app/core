@@ -18,6 +18,31 @@
   last check-run stays on the SHA, and which one the ruleset uses is NOT VERIFIED; to be measured by repeating #66 here.
 - Merge order: after core#211 (`strict_required_status_checks_policy: true`; merging first would put #211 behind main).
 
+## 2026-12-28 — AF-CORE-01 (#210): approval-freshness measures arrival to THIS PR
+
+- Before: arrival = earliest `check_suite.created_at` on the SHA (arrival to GitHub). An approval given after the
+  SHA was pushed elsewhere, or before a branch was reset back to it, could pass (FACT by reading the code; live
+  reachability NOT VERIFIED). The check is required in Core; GitHub keeps approvals across diff-neutral pushes
+  (core#203), so the ruleset alone is not a guarantee.
+- Now: the latest of (a) that, (b) the latest `pull_request` run of this workflow on the SHA whose `pull_requests[]`
+  lists this PR, (c) this run, which must be a `pull_request` run on the current head (fail-closed otherwise). Same
+  block as trust#139, market#143, move-pro#127, tools#64 after the PR-isolation review. Adds `actions: read`.
+- New `.github/approval-freshness-selftest.sh` + `approval-freshness-selftest.yml` (not required): 16 cases,
+  `main` 8/16, this 16/16 (FACT, local). Core keeps failing when no fresh approval exists.
+- No change to the ruleset, the required check name, or CODEOWNERS.
+
+## 2026-12-28 — doc-gate engine 1.0.1: pin the fingerprints (step 1 of 2; CodeQL #2)
+
+**Why:** CodeQL `js/regex-injection` (#2) at `tools/doc-gate/doc-gate.mjs:234`. The override rule builds
+`new RegExp(`#${prNumber}\\b`)` from `--pr` without checking it is an integer. Measured locally on `fb3a15b5`: with
+`--pr '\d+'` an owner override whose ledger entry names a different PR (#8) is accepted (exit 0). The workflow passes
+`github.event.pull_request.number`, so this is not reachable from a PR body today; the flaw is in the engine's contract.
+**What:** `tools/doc-gate/WORKFLOW_PINS.json` `verifier` accepts the sha256 of engine 1.0.1 (`179e321d…`) and of
+`policy.json` with `engineVersion: 1.0.1` (`19b16af1…`), next to the current hashes. No gate file changes here. Step 2:
+`--pr` must be a positive integer or the engine exits 2 (fail-closed), and the pattern accepts digits only.
+**Verification:** step-2 bytes over this branch: `node --test tools/doc-gate/` 81/81; the two new tests fail on 1.0.0.
+Market, Move Pro and Trust follow with the same two steps (their own `policy.json` hashes).
+
 ## 2026-12-26 — R4-G1: approval-freshness check (approval must postdate the head)
 
 - Measured: a "merge main into branch" push that leaves the PR diff unchanged keeps the approval, and GitHub
