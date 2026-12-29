@@ -5,6 +5,19 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-28 — AF-ISO-02: the retrigger re-runs only this PR's runs
+
+- Measured (tools#66, `dda65007`): two PRs on one SHA each have a `pull_request` run and an `approval-freshness`
+  check-run. The retrigger re-ran every run on the SHA, so a review on one PR also re-ran the other PR's run, even
+  after that PR was closed. In Core, where the check is required, that run could fail on the shared SHA (HYPOTHESIS).
+- `approval-freshness-retrigger.yml` now re-runs only runs whose `pull_requests[]` lists the reviewed PR (number
+  validated as `^[1-9][0-9]*$`). `pull_requests[]` is live: closed and merged PRs drop out (FACT: the runs of tools#65
+  and #66 on `dda65007` return `[]`). No change to `approval-freshness.yml`, the ruleset, or the required check.
+- New self-test `.github/approval-freshness-retrigger-selftest.sh` (7 cases) and its workflow (not required): this fix
+  7/7, the previous version 3/7 (FACT locally). Limit recorded in `docs/governance/REVIEW_POLICY.md`: the other PR's
+  last check-run stays on the SHA, and which one the ruleset uses is NOT VERIFIED; to be measured by repeating #66 here.
+- Merge order: after core#211 (`strict_required_status_checks_policy: true`; merging first would put #211 behind main).
+
 ## 2026-12-28 — AF-CORE-01 (#210): approval-freshness measures arrival to THIS PR
 
 - Before: arrival = earliest `check_suite.created_at` on the SHA (arrival to GitHub). An approval given after the
