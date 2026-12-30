@@ -16,6 +16,7 @@ import { runBackup } from '../engine.mjs';
 import { verifyRestore } from '../verifier.mjs';
 import { PRODUCTS, assertSafeKey, loadLocatorKey, objectKeys } from '../contract.mjs';
 import { makeSeal, signerId } from '../seal.mjs';
+import { assertOpaqueObject } from './opacity.mjs';
 
 let pg, src, keys, sk, rogue, loc, s3, work;
 before(async () => {
@@ -164,31 +165,11 @@ test('B-5: the destination reveals no product, service, backup id, time, signer,
   const expected = new Set(runs.flatMap((r) => [r.keys.artefact, r.keys.manifest, r.keys.seal]).concat(Object.values(runs[0].keys.record(v.record_nonce))));
   assert.deepEqual(new Set(names), expected, 'exactly the names the locator key predicts');
   const forbidden = [...PRODUCTS, ...runs.flatMap((r) => [r.service, r.manifest.backup_id, r.manifest.created_at.slice(0, 10), r.manifest.created_at.slice(0, 4) + r.manifest.created_at.slice(5, 7)]), 'wasla', 'synthetic-pg', signerId(sk.publicKey), signerId(sk.publicKey).slice(8), 'customer', 'orders', 'schema_migrations', 'shop', 'empty_table', '0003_reviews', 'inventory', 'PostgreSQL', 'postgresql', 'backup', 'manifest', 'verification', 'dump', 'kind', 'created', 'product', 'service'];
+  // core#217: the check lives in ./opacity.mjs — names and seals unchanged; age objects
+  // are searched in their header skeleton, not in the random ChaCha20-Poly1305 payload.
   for (const n of names) {
-    const b = readFileSync(join(work, root, n));
-    const isSeal = b[0] === 0x7b; // '{'
-    if (isSeal) {
-      const seal = JSON.parse(b);
-      assert.deepEqual(Object.keys(seal).sort(), ['objects', 'signature', 'v'], 'seal: exactly v, objects, signature');
-      assert.equal(seal.v, 2);
-      const roles = Object.keys(seal.objects).sort();
-      assert.ok(['artefact,manifest', 'manifest,record'].includes(roles.join()), roles.join());
-      for (const o of Object.values(seal.objects)) {
-        assert.deepEqual(Object.keys(o).sort(), ['bytes', 'name', 'sha256']);
-        assert.match(o.name, /^[0-9a-f]{64}$/); assert.match(o.sha256, /^[0-9a-f]{64}$/);
-        assert.ok(names.includes(o.name), 'a seal names only objects that exist under opaque names');
-      }
-      // the only non-hex, non-number strings in a seal are the fixed role words and the base64 signature
-      const words = new Set(JSON.stringify({ ...seal, signature: '' }).match(/[A-Za-z0-9_-]+/g) ?? []);
-      for (const w of words) assert.ok(/^[0-9a-f]{64}$/.test(w) || /^[0-9]+$/.test(w) || ['v', 'objects', 'signature', 'artefact', 'manifest', 'record', 'name', 'sha256', 'bytes'].includes(w), `unexpected word in seal: ${w}`);
-    } else {
-      assert.equal(b.subarray(0, 21).toString(), 'age-encryption.org/v1', 'every non-seal object is age ciphertext');
-    }
-    const text = b.toString('latin1');
-    for (const word of forbidden) {
-      if (isSeal && ['manifest'].includes(word)) continue; // fixed role word of the seal schema
-      assert.ok(!text.includes(word) && !n.includes(word), `"${word}" visible in ${n}`);
-    }
+    const r = assertOpaqueObject(n, readFileSync(join(work, root, n)), forbidden);
+    if (r.kind === 'seal') for (const o of Object.values(r.seal.objects)) assert.ok(names.includes(o.name), 'a seal names only objects that exist under opaque names');
   }
   // two backups of the same product and service share no name pattern either
   assert.notEqual(runs[0].keys.seal.slice(0, 8), runs[1].keys.seal.slice(0, 8));
