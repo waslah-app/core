@@ -5,6 +5,16 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-30 — doc-gate 1.1.0: the override is bound to the head and every event page is read (step 1 of 2)
+
+- Measured (FACT, engine 1.0.1 bytes `179e321d`): `labelActor` reads one page of 100 issue events. A two-page probe
+  (an approver labels then removes; a non-approver labels on page 2) returns `owner` while the last labeller is
+  `intruder`. And nothing binds the label to a head: a label placed on an earlier head stays valid after a new commit.
+- This PR pins the 1.1.0 bytes only: `doc-gate.mjs` `bf4aa77b106d7bbb470be3e3058adfd48001fb696113a241dd73cce2b4df8819`
+  and `policy.json` `4de82bd9b81f852bf743bcf79de9b701d711bf03b3716a34bcc33881ad8f947d`. No gate file changes.
+- Step 2 (stacked PR): every page via `Link: rel="next"` up to 50 then refuse; the label must post-date the head's
+  earliest check suite; 1.1.0 includes the 1.0.1 `--pr` fix. Five new tests; the two behavioural ones fail on 1.0.1.
+
 ## 2026-12-28 — AF-ISO-02: the retrigger re-runs only this PR's runs
 
 - Measured (tools#66, `dda65007`): two PRs on one SHA each have a `pull_request` run and an `approval-freshness`
