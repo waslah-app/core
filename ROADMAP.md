@@ -11,11 +11,19 @@
   searched every byte of each age object, including the ChaCha20-Poly1305 payload, so a 4-byte word can match by
   chance. PG18: push 77/0, PR 53/1; PG17: 77/0 and 54/0 (distribution in core#217).
 - Now (`deploy/backup/kit/test/opacity.mjs`): names and seals are checked exactly as before. For age objects the
-  forbidden words are searched in the header skeleton (version line + stanza types), and every other header byte must
-  be base64 of the length the age v1 grammar fixes (X25519 share, body and MAC = 32 bytes). No message prints content.
-- New `opacity.test.mjs` (5 cases, pure): a payload containing `dump` passes; a plain word as a stanza type, as a share,
-  as a body, as an extra header line, without a MAC, or in the name, is caught. Mutations (FACT, local): no header
-  grammar 2/5 fail; no name check 1/5 fail; the previous whole-bytes rule 1/5 fail.
+  forbidden words are searched in every header field that is not random by design: the version line, the stanza
+  types, and the arguments and body of any grease stanza (review R10-218-01). Every other header byte must be base64
+  of the length the age v1 grammar fixes (X25519 share, body and MAC = 32 bytes). No message prints content.
+- Out of scope, by design: a word inside the 43-character X25519 share, body or MAC is not detected. Those fields are
+  32 random bytes, and the grammar fixes only their length and alphabet. A test documents this limit.
+- `opacity.test.mjs` (7 cases, pure): a payload containing `dump` passes. A plain word is caught when it appears as a
+  stanza type, a grease argument, a grease body, a malformed share or body, an extra header line, a missing MAC, or in
+  the name. Mutations (FACT, local):
+  - no header grammar: 2/5 fail;
+  - no name check: 1/5 fail;
+  - the previous whole-bytes rule: 1/5 fail;
+  - no search in grease arguments: 1/7 fail;
+  - no search in grease bodies: 1/7 fail.
 - Not changed: B-5's names, seal schema and forbidden list; no check is weakened or skipped. NOT TESTED locally: B-5
   itself (needs PostgreSQL and `age`); CI runs it on PG17 and PG18.
 

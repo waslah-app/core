@@ -1,5 +1,5 @@
 // core#217: the B-5 opacity check ignores the random age payload but still catches a
-// plain word in the header or in the name. Pure: no PostgreSQL, no `age` binary. The
+// plain word in the name or in any header field that is not random by design. Pure: no PostgreSQL, no `age` binary. The
 // objects are built byte for byte on the age v1 header grammar; the real `age` output
 // is exercised by B-5 itself in review-193.test.mjs.
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import { AGE_VERSION_LINE, assertOpaqueObject } from './opacity.mjs';
 
 const b64 = (n) => randomBytes(n).toString('base64').replace(/=+$/, '');
 const NAME = 'a'.repeat(64);
-const FORBIDDEN = ['dump', 'wasla', 'wasla-market', 'backup', 'manifest', 'market'];
+const FORBIDDEN = ['dump', 'wasla', 'wasla-market', 'backup', 'manifest', 'market', 'customer'];
 
 /** An age v1 object: one X25519 stanza, the MAC, then `payload` as the ciphertext body. */
 function ageObject({ tag = 'X25519', share = b64(32), body = b64(32), extra = [], payload = randomBytes(256) } = {}) {
@@ -31,7 +31,7 @@ test('core#217 mutation: a plain word as a stanza type is caught', () => {
   rejects(NAME, ageObject({ tag: 'wasla' }), /stanza type is X25519 or grease/);
 });
 
-test('core#217 mutation: a plain word anywhere else in the header is caught by the grammar', () => {
+test('core#217 mutation: a plain word elsewhere in the header is caught by the grammar', () => {
   rejects(NAME, ageObject({ share: 'wasla-market' }), /X25519 share is 32 bytes/);
   rejects(NAME, ageObject({ share: `${b64(32)} backup` }), /one argument/);
   rejects(NAME, ageObject({ body: 'dump' }), /X25519 body is one 32-byte line/);
@@ -39,6 +39,22 @@ test('core#217 mutation: a plain word anywhere else in the header is caught by t
   rejects(NAME, ageObject({ extra: ['-> X25519 wasla'] }), /X25519 share is 32 bytes/);
   const noMac = Buffer.from(`${AGE_VERSION_LINE}\n-> X25519 ${b64(32)}\n${b64(32)}\nbackup\n`, 'latin1');
   rejects(NAME, noMac, /MAC line/);
+});
+
+test('R10-218-01 mutation: a plain word in a grease argument or body is caught', () => {
+  const grease = (line, body) => ageObject({ extra: [line, body] });
+  rejects(NAME, grease('-> x-grease customer', ''), /"customer" visible in the age header/);
+  rejects(NAME, grease('-> x-grease', 'customerorders'), /"customer" visible in the age header/);
+  rejects(NAME, grease(`-> x-grease ${b64(8)}`, `${b64(6)}dump`), /"dump" visible in the age header/);
+  // a clean grease stanza is accepted: the check does not reject grease as such
+  assert.deepEqual(assertOpaqueObject(NAME, grease(`-> x-grease ${b64(8)}`, b64(12)), FORBIDDEN), { kind: 'age' });
+});
+
+test('R10-218-01: a word inside a 43-character X25519 share is out of scope (random by design)', () => {
+  // documented limit, not a guarantee: the grammar fixes length and alphabet only
+  const share = `customer${'A'.repeat(35)}`;
+  assert.equal(share.length, 43);
+  assert.deepEqual(assertOpaqueObject(NAME, ageObject({ share }), FORBIDDEN), { kind: 'age' });
 });
 
 test('core#217 mutation: a plain word in the name is still caught, before the content', () => {
