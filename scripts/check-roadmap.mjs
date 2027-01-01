@@ -14,16 +14,18 @@
  * `before` is not an ancestor of the new head. In CI an unresolvable range
  * fails instead of skipping.
  */
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 
 const ZERO = /^0+$/;
 const head = process.argv[3] || process.env.HEAD_SHA || "HEAD";
 let base = process.argv[2] || process.env.BASE_SHA || "HEAD~1";
 const inCi = Boolean(process.env.CI);
 
+// Arguments go to git as an array, never through a shell: a ref such as
+// `HEAD;touch x` is one (invalid) argument, not a second command (CodeQL #13).
 function git(args) {
   try {
-    return execSync(`git ${args}`, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return null;
   }
@@ -34,7 +36,7 @@ function git(args) {
 // skipping — skipping let a branch's first push through unchecked.
 if (ZERO.test(base)) {
   const def = process.env.DEFAULT_BRANCH || "main";
-  const mergeBase = git(`merge-base origin/${def} ${head}`);
+  const mergeBase = git(["merge-base", `origin/${def}`, head]);
   if (!mergeBase) {
     console.error(`Roadmap check: new branch, and no merge-base with origin/${def} (fetch-depth 0 required).`);
     process.exit(1);
@@ -50,9 +52,9 @@ if (ZERO.test(base)) {
 // range, so the branch as a whole must carry a ROADMAP.md change. An
 // unresolvable `before` on a push that is NOT forced still fails closed below.
 const forced = process.env.PUSH_FORCED === "true";
-if (forced && !ZERO.test(base) && git(`merge-base --is-ancestor ${base} ${head}`) === null) {
+if (forced && !ZERO.test(base) && git(["merge-base", "--is-ancestor", base, head]) === null) {
   const def = process.env.DEFAULT_BRANCH || "main";
-  const mergeBase = git(`merge-base origin/${def} ${head}`);
+  const mergeBase = git(["merge-base", `origin/${def}`, head]);
   if (!mergeBase) {
     console.error(`Roadmap check: forced push, and no merge-base with origin/${def} (fetch-depth 0 required).`);
     process.exit(1);
@@ -64,7 +66,7 @@ if (forced && !ZERO.test(base) && git(`merge-base --is-ancestor ${base} ${head}`
 }
 
 function changedFiles(from, to) {
-  const out = git(`diff --name-only ${from} ${to}`);
+  const out = git(["diff", "--name-only", from, to]);
   return out === null ? null : out.split("\n").map((l) => l.trim()).filter(Boolean);
 }
 

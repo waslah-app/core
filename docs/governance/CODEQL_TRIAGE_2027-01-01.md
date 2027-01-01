@@ -1,0 +1,53 @@
+# فرز إنذارات CodeQL — `waslah-app/core` (2027-01-01)
+
+**يحلّ محلّ:** `docs/governance/CODEQL_TRIAGE_2026-12-26.md` (يبقى للتاريخ). ويحلّ، لهذا المستودع، محلّ market#131.
+**المصدر:** توجيه الجولة 13، المرحلة C، الخطوة 9: كل إنذار إمّا صحيح فيُصلح بطلب صغير مع اختبار ارتداد، وإمّا
+إيجابي كاذب فيُرفض عبر الواجهة بسبب وتعليق يحيل إلى الدليل. ولا يُرفض إنذار دون حكم موثّق هنا.
+**اللقطة:** `GET /repos/waslah-app/core/code-scanning/alerts?state=open`، قُرئت 2027-01-01: 13 إنذارًا مفتوحًا
+(9 عالية، 4 متوسطة) على `main` عند `f362f66c7e2bbc9f2f80ffa16946409c95defd56`.
+
+## المنهج
+
+- قُرئت الشيفرة الحالية عند كل موقع (لا الحكم السابق وحده). حيث خالف الحكم الجديد حكم 2026-12-26 ذُكر السبب.
+- **صحيح:** يُصلح بطلب مع اختبار يفشل قبل الإصلاح وينجح بعده. يُغلق الإنذار آليًا بتحليل `main` التالي.
+- **إيجابي كاذب / شيفرة اختبار:** يُرفض بـ`false positive` أو `used in tests` بتعليق (≤280 حرفًا) يحيل إلى هذا الملف.
+- الرفض ينفّذه المنفّذ `vvxuu`. أي رفض يمكن إعادة فتحه من الواجهة.
+
+## الملخّص
+
+| الحكم | العدد | الإجراء |
+| --- | --- | --- |
+| صحيح | 5 (#2، #3، #4، #7، #13) | #2 بمحرّك doc-gate 1.1.0 (core#216)؛ #3 و#4 و#7 و#13 بطلب `sec/codeql-contract-registry-escape` |
+| إيجابي كاذب | 6 (#6، #8، #9، #10، #11، #12) | رفض `false positive` |
+| شيفرة اختبار | 2 (#1، #5) | رفض `used in tests` |
+| **المجموع** | **13** | |
+
+**تغيّر حكمان عن 2026-12-26:** #3 و#4 كانا «إيجابي كاذب» («خطأ مطابقة لا ثغرة»). القياس (FACT، محليًا):
+حارس السجل يطابق المعرّف نمطًا. معرّف `market.review.r?ated.v1` غير موجود يُعدّ «موصولًا» لأن النمط يطابق
+`"market.review.rated"` الحقيقي، فيمرّ الحارس دون تشخيص؛ ومعرّف فيه `(` يُسقط الحارس بـ`SyntaxError`. والسجل لا
+يقيّد شكل المعرّف (القيد `^(core|move|market)\.[a-z_]+\.[a-z_]+$` في `envelope.schema.json` يسري وقت التشغيل
+فقط). فالحارس يمكن أن يعطي حكمًا خاطئًا: صحيح، منخفض الخطورة.
+
+## الإنذارات
+
+| # | القاعدة | الموقع | الحكم | الدليل والإجراء |
+| --- | --- | --- | --- | --- |
+| [1](https://github.com/waslah-app/core/security/code-scanning/1) | `js/polynomial-redos` | `deploy/backup/kit/test/helpers.mjs:98` | شيفرة اختبار | محاكي S3 داخل الاختبار يحلّل ترويسة `authorization` لطلب يولّده الاختبار نفسه. لا يُشحن ولا يُشغَّل خارج `node --test`. رفض `used in tests`. |
+| [2](https://github.com/waslah-app/core/security/code-scanning/2) | `js/regex-injection` | `tools/doc-gate/doc-gate.mjs:234` | صحيح | `--pr` يدخل `new RegExp` دون تحقّق (README §«المحرك 1.0.1»: `--pr '\d+'` يقبل قيد سجل لطلب آخر). الإصلاح في المحرك 1.1.0 (`--pr` عدد صحيح موجب وإلا الرمز 2). بصماته مثبّتة بـcore#215، والبايتات في core#216. يُغلق بدمجه. |
+| [3](https://github.com/waslah-app/core/security/code-scanning/3) | `js/incomplete-sanitization` | `scripts/check-contract-registry.mjs:167` | صحيح | انظر أعلاه. الإصلاح: `escapeRegExp` يهرّب كل محارف التعبير. الاختبار `tests/contract-registry-regex-literal.test.ts`: 0/2 قبل، 2/2 بعد. |
+| [4](https://github.com/waslah-app/core/security/code-scanning/4) | `js/incomplete-sanitization` | `scripts/check-contract-registry.mjs:168` | صحيح | مثل #3 في سطر `bus.subscribe`. الإصلاح والاختبار نفسهما. |
+| [5](https://github.com/waslah-app/core/security/code-scanning/5) | `js/incomplete-sanitization` | `tests/http-header-declaration.test.ts:218` | شيفرة اختبار | ملف اختبار يبني تعبيرًا من أسماء ترويسات معلنة في المستودع. رفض `used in tests`. |
+| [6](https://github.com/waslah-app/core/security/code-scanning/6) | `js/incomplete-multi-character-sanitization` | `tools/doc-gate/doc-gate.mjs:98` | إيجابي كاذب | `parseDeclaration` يحذف تعليقات HTML من كتلة doc-gate ليقرأ الحقول بتعابير ثابتة. الناتج لا يُعرض HTML ولا يُكتب في صفحة. كاتب الجسم هو صاحب الطلب الذي يملك الحقول أصلًا، فلا صلاحية تُكتسب. رفض `false positive`. |
+| [7](https://github.com/waslah-app/core/security/code-scanning/7) | `js/file-system-race` | `deploy/backup/kit/adapters/file-snapshot.mjs:45` | صحيح | `statSync(raw)` ثم `openSync(raw)`: الحجم من مسار والقراءة من فتح ثانٍ. المجلد `mkdtemp` خاص فالخطورة منخفضة. الإصلاح: فتح ثم `fstatSync(fd)` داخل `try/finally`. الاختبار `deploy/backup/kit/test/codeql-7.test.mjs` بنيوي (السباق لا يُجدول حتميًا): يفشل قبل وينجح بعد. العُدّة 27/27 محليًا (PG18، age). |
+| [8](https://github.com/waslah-app/core/security/code-scanning/8) | `js/file-access-to-http` | `tools/doc-gate/doc-gate.mjs:351` | إيجابي كاذب | `labelActor` يطلب `https://api.github.com/repos/${repo}/issues/${pr}/events` فقط: أصل ثابت، والقيمتان من ملف حدث المشغّل. لا تُرسل بيانات ملف إلى وجهة خارجية. رفض `false positive`. |
+| [9](https://github.com/waslah-app/core/security/code-scanning/9) | `js/file-access-to-http` | `tools/doc-gate/integrity.mjs:561` | إيجابي كاذب | `api()` تُستدعى بمسارات `/repos/...` على `api.github.com`، أو بعنوان `rel="next"` من ترويسة `Link` التي أعادتها GitHub (`paged`، السطر 584). رفض `false positive`. |
+| [10](https://github.com/waslah-app/core/security/code-scanning/10) | `js/http-to-file-access` | `tools/doc-gate/doc-gate.mjs:402` | إيجابي كاذب | الكتابة إلى `GITHUB_STEP_SUMMARY` الذي يحدّده المشغّل، بنصّ النتيجة داخل كتلة شيفرة. لا تنفيذ ولا مسار يتحكم به طرف. رفض `false positive`. |
+| [11](https://github.com/waslah-app/core/security/code-scanning/11) | `js/http-to-file-access` | `tools/doc-gate/integrity.mjs:694` | إيجابي كاذب | مثل #10 لتقرير `doc-gate-integrity`. رفض `false positive`. |
+| [12](https://github.com/waslah-app/core/security/code-scanning/12) | `js/regex/missing-regexp-anchor` | `scripts/integration-matrix.mjs:36` | إيجابي كاذب | `/^tool-\|\/v1\/tools\//` يصنّف معرّفات العقود إلى مجالات لجدول `docs/integration-matrix.md`. الفرع الثاني غير مرسّى عمدًا (يطابق مسار HTTP داخل المعرّف). لا حدّ أمني (لا تحقّق من أصل أو عنوان). رفض `false positive`. |
+| [13](https://github.com/waslah-app/core/security/code-scanning/13) | `js/indirect-command-line-injection` | `scripts/check-roadmap.mjs:26` | صحيح | ``execSync(`git ${args}`)`` يمرّر `BASE_SHA`/`HEAD_SHA`/وسائط سطر الأوامر عبر الصدفة. الإصلاح: `execFileSync("git", [...])`. حالة جديدة في `check-roadmap.selftest.sh`: `BASE_SHA="<sha>;touch <marker>"` أنشأت الملف قبل الإصلاح (الخروج 0) وتُرفض بعده (الخروج 1، ولا ملف). |
+
+## ما بقي
+
+- #2 يُغلق بدمج core#216. نسخ المحرك 1.1.0 إلى Market وMove Pro وTrust يغلق نظائره (market #49، move-pro #41،
+  trust #1)، كلٌّ بطلبين (تثبيت البصمات ثم البايتات).
+- إنذارات #3 و#4 و#7 و#13 تُغلق آليًا بتحليل `main` بعد دمج طلب الإصلاح؛ يُتحقق من حالتها `fixed` بعد الدمج.
