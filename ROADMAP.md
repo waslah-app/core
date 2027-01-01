@@ -5,6 +5,17 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-01 — check-roadmap refuses refs that start with "-"
+
+- Reviewer finding (LOW, reported 2027-01-01 on the round-13 cycle): after #13 moved git to `execFileSync`, a ref such
+  as `--output=<file>` still reached `git diff` as an option. Measured on main `8766dd80`: `BASE_SHA=--output=<file>`
+  wrote the file and the gate printed "Roadmap check passed" (exit 0).
+- Fix: `scripts/check-roadmap.mjs` refuses a base or head ref starting with `-` (exit 1, locally and in CI) before git
+  runs, resolves both refs with `git rev-parse --verify --end-of-options <ref>^{commit}`, and passes only the hex SHA to
+  `git diff … --`.
+- Test: three new cases in `scripts/check-roadmap.selftest.sh` (19 cases). They fail on the script from main (exit 0,
+  file written) and pass after the fix. In CI the refs come from the push/PR event, so this is defence in depth.
+
 ## 2027-01-01 — CodeQL triage (round 13): four true positives fixed, register refreshed
 
 - Register `docs/governance/CODEQL_TRIAGE_2027-01-01.md` (replaces 2026-12-26): 13 open alerts re-read on the current

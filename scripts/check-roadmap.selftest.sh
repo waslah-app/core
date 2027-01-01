@@ -58,4 +58,12 @@ marker="$repo/injected"
 must 1 "a ref carrying shell syntax is refused, not executed" CI=1 BASE_SHA="$base;touch $marker" HEAD_SHA="$docs"
 if [[ -e "$marker" ]]; then echo "check-roadmap self-test FAILED: BASE_SHA was run as a shell command"; exit 1; fi
 pass=$((pass + 1))
+# A ref that starts with "-" is an option to git, not a ref. Before the fix
+# `--output=<file>` made `git diff` write the file and the gate exited 0.
+optfile="$repo/opt-written"
+must 1 "a base ref that starts with - is refused (BASE_SHA)" CI=1 BASE_SHA="--output=$optfile" HEAD_SHA="$docs"
+must 1 "a base ref that starts with - is refused, locally too" CI= BASE_SHA="--output=$optfile" HEAD_SHA="$docs"
+must 1 "a head ref that starts with - is refused" CI=1 BASE_SHA="$base" HEAD_SHA="--output=$optfile"
+if [[ -e "$optfile" ]]; then echo "check-roadmap self-test FAILED: a ref reached git as an option"; exit 1; fi
+pass=$((pass + 1))
 echo "check-roadmap self-test: $pass cases"

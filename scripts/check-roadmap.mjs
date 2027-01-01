@@ -21,6 +21,17 @@ const head = process.argv[3] || process.env.HEAD_SHA || "HEAD";
 let base = process.argv[2] || process.env.BASE_SHA || "HEAD~1";
 const inCi = Boolean(process.env.CI);
 
+// A ref that starts with "-" would reach git as an option, not a ref: for
+// example `--output=<file>` makes `git diff` write a file and print nothing,
+// which then reads as "no implementation changes" and passes. Refused outright,
+// locally and in CI, before git runs.
+for (const [name, ref] of [["base", base], ["head", head]]) {
+  if (ref.startsWith("-")) {
+    console.error(`Roadmap check refused: the ${name} ref must not start with "-" (got ${JSON.stringify(ref)}).`);
+    process.exit(1);
+  }
+}
+
 // Arguments go to git as an array, never through a shell: a ref such as
 // `HEAD;touch x` is one (invalid) argument, not a second command (CodeQL #13).
 function git(args) {
@@ -65,8 +76,18 @@ if (forced && !ZERO.test(base) && git(["merge-base", "--is-ancestor", base, head
   base = mergeBase;
 }
 
-function changedFiles(from, to) {
-  const out = git(["diff", "--name-only", from, to]);
+// Each ref is resolved to a commit SHA first (`--end-of-options` keeps git from
+// reading it as an option); only the hex SHA reaches `git diff`.
+function resolveCommit(ref) {
+  const sha = git(["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`]);
+  return sha !== null && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
+}
+
+function changedFiles(fromRef, toRef) {
+  const from = resolveCommit(fromRef);
+  const to = resolveCommit(toRef);
+  if (from === null || to === null) return null;
+  const out = git(["diff", "--name-only", from, to, "--"]);
   return out === null ? null : out.split("\n").map((l) => l.trim()).filter(Boolean);
 }
 
