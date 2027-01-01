@@ -5,6 +5,11 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2026-12-30 — doc-gate 1.1.0 step 2: the engine bytes
+
+- `doc-gate.mjs`, `policy.json`, `ENGINE.sha256`, tests and README move to the bytes pinned in step 1
+  (`bf4aa77b…`, `4de82bd9…`). `node --test tools/doc-gate/` 86/86 over step 1, integrity included.
+
 ## 2026-12-30 — doc-gate 1.1.0: the override is bound to the head and every event page is read (step 1 of 2)
 
 - Measured (FACT, engine 1.0.1 bytes `179e321d`): `labelActor` reads one page of 100 issue events. A two-page probe
