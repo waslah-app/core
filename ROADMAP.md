@@ -5,6 +5,19 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-01 — CodeQL triage (round 13): four true positives fixed, register refreshed
+
+- Register `docs/governance/CODEQL_TRIAGE_2027-01-01.md` (replaces 2026-12-26): 13 open alerts re-read on the current
+  code. True 5 (#2 via doc-gate 1.1.0 core#216; #3, #4, #7, #13 here), false positive 6, test-only 2 (dismissed with a
+  comment citing the register).
+- #3/#4 reclassified true (FACT, local): `check-contract-registry.mjs` escaped only `.`, so registry id
+  `market.review.r?ated.v1` passed as wired and `(` crashed the gate. Now `escapeRegExp`; test
+  `tests/contract-registry-regex-literal.test.ts` 0/2 before, 2/2 after.
+- #13: `check-roadmap.mjs` runs git with `execFileSync` and an argument array. New self-test case: `BASE_SHA=<sha>;touch`
+  created the marker before (exit 0) and is refused after (exit 1). 15/15.
+- #7: `file-snapshot.mjs` restore sizes the archive with `fstatSync(fd)` on the descriptor it reads, inside
+  `try/finally`. Structural test `deploy/backup/kit/test/codeql-7.test.mjs` fails before, passes after; kit 27/27 (PG18).
+
 ## 2026-12-30 — doc-gate 1.1.0 step 2: the engine bytes
 
 - `doc-gate.mjs`, `policy.json`, `ENGINE.sha256`, tests and README move to the bytes pinned in step 1
