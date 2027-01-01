@@ -22,6 +22,8 @@
 | شيفرة اختبار | 2 (#1، #5) | رفض `used in tests` |
 | **المجموع** | **13** | |
 
+إضافةٌ لاحقة: 3 إنذاراتٍ أثارها core#216 (#18، #19، #20)، كلُّها إيجابي كاذب — انظر قسمَها أدناه. HIGH المفتوح بعد دمج core#216 وهذا الطلب: 0.
+
 **تغيّر حكمان عن 2026-12-26:** #3 و#4 كانا «إيجابي كاذب» («خطأ مطابقة لا ثغرة»). القياس (FACT، محليًا):
 حارس السجل يطابق المعرّف نمطًا. معرّف `market.review.r?ated.v1` غير موجود يُعدّ «موصولًا» لأن النمط يطابق
 `"market.review.rated"` الحقيقي، فيمرّ الحارس دون تشخيص؛ ومعرّف فيه `(` يُسقط الحارس بـ`SyntaxError`. والسجل لا
@@ -45,6 +47,16 @@
 | [11](https://github.com/waslah-app/core/security/code-scanning/11) | `js/http-to-file-access` | `tools/doc-gate/integrity.mjs:694` | إيجابي كاذب | مثل #10 لتقرير `doc-gate-integrity`. رفض `false positive`. |
 | [12](https://github.com/waslah-app/core/security/code-scanning/12) | `js/regex/missing-regexp-anchor` | `scripts/integration-matrix.mjs:36` | إيجابي كاذب | `/^tool-\|\/v1\/tools\//` يصنّف معرّفات العقود إلى مجالات لجدول `docs/integration-matrix.md`. الفرع الثاني غير مرسّى عمدًا (يطابق مسار HTTP داخل المعرّف). لا حدّ أمني (لا تحقّق من أصل أو عنوان). رفض `false positive`. |
 | [13](https://github.com/waslah-app/core/security/code-scanning/13) | `js/indirect-command-line-injection` | `scripts/check-roadmap.mjs:26` | صحيح | ``execSync(`git ${args}`)`` يمرّر `BASE_SHA`/`HEAD_SHA`/وسائط سطر الأوامر عبر الصدفة. الإصلاح: `execFileSync("git", [...])`. حالة جديدة في `check-roadmap.selftest.sh`: `BASE_SHA="<sha>;touch <marker>"` أنشأت الملف قبل الإصلاح (الخروج 0) وتُرفض بعده (الخروج 1، ولا ملف). |
+
+## إنذاراتٌ أثارها core#216 (المحرك 1.1.0) — 2027-01-01
+
+ظهرت على `refs/pull/216/merge` (الرأس `4bf154c5`) لأنّ أسطر `doc-gate.mjs` تغيّرت؛ الحكمُ نفسُه لنظائرها #2 و#8. رُفضت بالـAPI بتعليقٍ يذكر الدليل.
+
+| # | القاعدة | الموضع | الحكم | الدليل | الإجراء |
+| --- | --- | --- | --- | --- | --- |
+| [18](https://github.com/waslah-app/core/security/code-scanning/18) | `js/regex-injection` | `tools/doc-gate/doc-gate.mjs:236` | إيجابي كاذب | `prNumber` يُفحص `^[1-9][0-9]*$` عند الدخول (:431، رفضٌ مغلق) ثمّ قبل `new RegExp` (:235)؛ لا يصل إلى التعبير إلا أرقامٌ عشرية. هذا إصلاحُ #2 نفسه. | رفض `false positive` |
+| [19](https://github.com/waslah-app/core/security/code-scanning/19) | `js/file-access-to-http` | `tools/doc-gate/doc-gate.mjs:378` | إيجابي كاذب | المضيفُ ثابت `api.github.com`؛ المسارُ من `GITHUB_REPOSITORY` ورقمِ الطلبِ من ملفِّ `GITHUB_EVENT_PATH` الذي يكتبه المشغّل (رقمٌ موجبٌ مُتحقَّق). طلبُ `GET` للقراءة فقط؛ لا يُرسَلُ محتوى ملف. مثل #8. | رفض `false positive` |
+| [20](https://github.com/waslah-app/core/security/code-scanning/20) | `js/file-access-to-http` | `tools/doc-gate/doc-gate.mjs:401` | إيجابي كاذب | مثل #19: `headArrival` يطلب `check-suites` للرأسِ من ملفِّ الحدث، والرأسُ يجب أن يُحلَّ في `git diff` أوّلاً (رفضٌ مغلق). `GET` فقط. | رفض `false positive` |
 
 ## ما بقي
 
