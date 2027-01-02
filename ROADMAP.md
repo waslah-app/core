@@ -5,6 +5,14 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — CodeQL triage: verdict for alerts core #21, move-pro #79, market #96 (docs only)
+
+- The 1.3.1 fix moved the `js/file-access-to-http` sink to `integrity.mjs:586`, so CodeQL opened a new alert in each
+  repository on the step-2 PR. The reviewer's verdict: the file-to-request flow is real (`GITHUB_EVENT_PATH`, line 643)
+  but not exploitable (no attacker-controlled field reaches a path; the origin is pinned by `isGitHubApiUrl`). Close as
+  "won't fix", not "false positive". Recorded in `docs/governance/CODEQL_TRIAGE_2027-01-02.md` before the alerts are
+  closed. No code change.
+
 ## 2027-01-02 — integrity verifier 1.3.1: the token never leaves api.github.com; a long list is an error (step 2 of 2)
 
 - `integrity.mjs` 1.3.1: `isGitHubApiUrl` (origin `https://api.github.com`, no credentials) is checked before every
