@@ -22,6 +22,14 @@
   passes 88/88.
 - `docs/governance/CODEQL_TRIAGE_2027-01-02.md` corrects the verdict for CodeQL #9 to "true, low", with the probe
   output and script. Tracked in #224.
+## 2027-01-02 — branch verdicts: row 26 (`ci/f07-core-slug-step2`) kept, not deleted
+
+- Reviewer finding (cycle 16): the recorded reason ("the workflows on main name `waslah-app/core`") does not reproduce.
+  `git grep -c "waslah-app/core" origin/main -- .github/workflows` gives no match; the branch's one commit
+  `b355bd785caf92d1858b11133d6f3a12b11ecee9` changes the "Canonical policy" comment in `doc-gate.yml:3` and
+  `doc-gate-integrity.yml:2` from `uxxxug/wasla-core` to `waslah-app/core`, and main still carries the old text. The
+  change is not on main and has no PR, so the verdict becomes "owner decision" and the branch is struck from the
+  deletion list (deletions 100 → 99). Proof E-26 is in `docs/governance/BRANCH_VERDICTS-2027-01.md`.
 
 ## 2027-01-02 — integrity verifier 1.3.1: the token never leaves api.github.com; a long list is an error (step 1 of 2)
 
@@ -37,6 +45,19 @@
 - BLOCKED_BY_OWNER (FACT): Trust runs `integrity.mjs` 1.5.0 (`92cad2940c49b0f4…`, built in Trust, 2026-12-29/30), not
   Core's 1.3.0. 1.5.0 has the same two defects. Fixing it in Trust breaks "engine and verifier changes start in Core";
   porting 1.5.0 into Core first is an owner decision.
+## 2027-01-02 — Branch debt, step 5a: 326 fully merged remote branches deleted across five repos
+
+- Measured (FACT): `git rev-list --count origin/main..origin/<branch>` is `0` for 104 branches in core, 78 in trust,
+  88 in move-pro, 44 in tools and 12 in wasla-evidence (market: 0). None is the head or base of an open PR.
+- Each branch name and head SHA is recorded in `docs/governance/BRANCH_LOG-2027-01.md` before deletion, so any branch
+  can be restored from its SHA. Branches with commits ahead of `main` are not touched (Task 5b, a separate verdict table).
+- Task 5b: `docs/governance/BRANCH_VERDICTS-2027-01.md` gives a verdict for each of the 123 branches ahead of `main`:
+- 2027-01-02 (cycle 16, reviewer condition on #225): proof lines E-61 (trust `ci/f07c-slug-step2`) and E-78 (move-pro `ci/gate-pins`) added to `BRANCH_VERDICTS-2027-01.md`, each with the `git grep` command and its output on main. Branch deletion waits for this table to merge.
+  100 delete (squash-merged or superseded), 17 follow their open PR, 4 need an owner decision, and 2 contradict owner
+  decisions. One of those two is `fix/identity-legacy-conflict`: it adds `findIdentityByLegacy` and reads `legacy_id` on
+  `POST /v1/identities`, which contradicts ADR 0037 (FACT, diff read). Nothing in 5b is deleted before review.
+- Reviewer finding WASLA-2027-0102-28 (MEDIUM): both tables now record the full 40-character head SHA, per owner
+  decision 2 (full SHAs only). They previously had 12 characters.
 
 ## 2027-01-01 — check-roadmap refuses refs that start with "-"
 
