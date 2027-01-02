@@ -5,6 +5,14 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — integrity verifier 1.3.2: the bytes (step 2 of 2)
+
+- Changes `integrity.mjs` to 1.3.2 (`cdae8e7409f97d2eed84c9df8179d36f21e5d92eff28abcb8fd996251b12bbba`),
+  `integrity.test.mjs` (`c53a4f9f4ab926d79389f2f378b17288871490172318f9b2a1e18455f741af15`) and `INTEGRITY.sha256`
+  (`32b69a053463ee695c3b05eee1eaf70de4dac19afa12a7fad24810a31f5290bf`), the bytes pinned in step 1. New export
+  `pagedLimitMessage`. `node --test tools/doc-gate/` passes 89/89 locally. No test skipped or removed; the 1.3.1
+  long-list test now matches the full message.
+
 ## 2027-01-02 — integrity verifier 1.3.2: the over-limit error names the list and counts; 2000-item limit documented (step 1 of 2)
 
 - Reviewer directive (cycle 16, §5): the `MAX_PAGES` error in 1.3.1 names only the URL and the page limit. 1.3.2 names
