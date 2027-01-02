@@ -5,6 +5,19 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — doc-gate 1.1.1: the token never leaves api.github.com; no pattern from input (step 1 of 2)
+
+- Measured (FACT, engine 1.1.0 bytes `bf4aa77b`): `fetchAllPages` follows whatever URL the `Link: rel="next"` header
+  names and sends `Authorization: Bearer <token>` to it. A probe whose first page points `next` at `https://evil.example`
+  records two calls, the second one to `evil.example` with the token. The 2027-01-01 triage of CodeQL #19 ("fixed host
+  `api.github.com`") was therefore wrong for every page after the first.
+- 1.1.0 also still builds `new RegExp` from `--pr` (CodeQL #18). It was guarded, but a pattern built from input is not
+  needed at all.
+- This PR pins the 1.1.1 bytes only: `doc-gate.mjs` `8f01f2c0384bcc49b9094933034fa1ee60d25a77199cfd7b99256a37566a2026`
+  and `policy.json` `b6d66e90ffebf5e13115bea1d275b66547f2fdcae0b035e8ac96fd615168af7c`. No gate file changes.
+- Step 2 (stacked PR): refuse any URL whose origin is not `https://api.github.com` (credentials and ports refused too)
+  before the request, and replace the dynamic `RegExp` with a plain string search (`#7` matches, `#70` does not).
+
 ## 2027-01-01 — check-roadmap refuses refs that start with "-"
 
 - Reviewer finding (LOW, reported 2027-01-01 on the round-13 cycle): after #13 moved git to `execFileSync`, a ref such
