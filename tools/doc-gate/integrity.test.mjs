@@ -806,7 +806,7 @@ test("PROBE 1.3.1: a list longer than MAX_PAGES → explicit error, not a silent
 	await withFetch(fetchImpl, () =>
 		assert.rejects(
 			INTEGRITY.paged("T", "/x?page=1"),
-			/more than 20 pages; a partial read is refused/,
+			/GitHub API list "x" has more than 20 pages: 20 pages and 20 items were read, and the limit is 20 pages × per_page=30 = 600 items \(\/x\?page=1\); a partial read is refused/,
 		),
 	);
 	assert.equal(calls.length, 20);
@@ -819,3 +819,17 @@ test("PROBE 1.3.1: a list longer than MAX_PAGES → explicit error, not a silent
 	);
 	assert.equal(items.length, 20);
 });
+
+test("PROBE 1.3.2: the over-limit error names the list and the page and item counts", () => {
+	assert.equal(typeof INTEGRITY.pagedLimitMessage, "function");
+	const m = INTEGRITY.pagedLimitMessage(
+		"/repos/o/r/commits/abc/check-runs?filter=all&per_page=100",
+		20,
+		2000,
+	);
+	assert.match(m, /^GitHub API list "commits\/abc\/check-runs" has more than 20 pages: /);
+	assert.match(m, /20 pages and 2000 items were read/);
+	assert.match(m, /the limit is 20 pages × per_page=100 = 2000 items/);
+	assert.match(m, /a partial read is refused/);
+});
+

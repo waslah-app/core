@@ -276,6 +276,7 @@ node tools/doc-gate/doc-gate.mjs --base origin/main --head HEAD --body-file pr-b
   `GitHub API list "commits/<sha>/check-runs" has more than 20 pages: 20 pages and 2000 items were read, and the limit is 20 pages × per_page=100 = 2000 items (…); a partial read is refused (no verdict from part of the data)`.
 - **الاختبارات:** اختبارُ 1.3.1 للقائمةِ الطويلةِ صارَ يطابقُ الرسالةَ كاملة. واختبارٌ جديدٌ لـ`pagedLimitMessage` يتحقّقُ من اسمِ القائمة، وعددِ الصفحاتِ والعناصر، والحدِّ 2000.
 - **الترقيةُ خطوتان:** (١) هذا الطلبُ يضيفُ البصماتِ إلى `verifier`: `integrity.mjs` 1.3.2 (`cdae8e7409f97d2eed84c9df8179d36f21e5d92eff28abcb8fd996251b12bbba`)، و`integrity.test.mjs` (`c53a4f9f4ab926d79389f2f378b17288871490172318f9b2a1e18455f741af15`)، و`INTEGRITY.sha256` (`32b69a053463ee695c3b05eee1eaf70de4dac19afa12a7fad24810a31f5290bf`)؛ (٢) طلبٌ مكدَّسٌ يغيّرُ الملفّاتِ الثلاثة. مكدَّسٌ على 1.3.1 (#227).
+- **الحالة في Core (الخطوة ٢):** يغيّرُ الملفّاتِ الثلاثةَ إلى بايتاتِ 1.3.2 المعتمدةِ في الخطوة ١.
 - **لا يشملُ Trust 1.5.0:** عيبُ 1.5.0 في waslah-app/trust#155، ومسارُه BLOCKED_BY_OWNER.
 
 ### الفاحصُ 1.3.1 — الرمزُ لا يغادرُ api.github.com والقائمةُ الطويلةُ خطأٌ لا قراءةٌ جزئيّة (2027-01-02)

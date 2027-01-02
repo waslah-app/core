@@ -39,6 +39,8 @@
  *      another origin (or with credentials in it) is refused before the request, so the token never
  *      leaves that origin. A list longer than MAX_PAGES pages is an error, not a partial read:
  *      a verdict is never computed from part of the check runs, statuses or PRs.
+ *   (1.3.2) The over-limit error names the list (path without /repos/{owner}/{repo}/), the pages
+ *      and items read, and the limit in items (MAX_PAGES × per_page; 2000 at per_page=100).
  *
  * Zero dependencies. Node >= 18.
  *
@@ -53,7 +55,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, existsSync, appendFileSync } from "node:fs";
 
-export const INTEGRITY_VERSION = "1.3.1";
+export const INTEGRITY_VERSION = "1.3.2";
 export const PINS_PATH = "tools/doc-gate/WORKFLOW_PINS.json";
 const GITHUB_ACTIONS_APP = "github-actions";
 
@@ -613,11 +615,18 @@ export async function paged(
 		out.push(...(key ? body[key] : body));
 		next = (link.match(/<([^>]+)>;\s*rel="next"/) || [])[1];
 	}
-	if (next)
-		throw new Error(
-			`GitHub API list ${url} has more than ${maxPages} pages; a partial read is refused (no verdict from part of the data)`,
-		);
+	if (next) throw new Error(pagedLimitMessage(url, maxPages, out.length));
 	return out;
+}
+
+/** (1.3.2) The over-limit error names the list and the counts, so it reads as a known limit. */
+export function pagedLimitMessage(url, maxPages, items) {
+	const u = new URL(url, "https://api.github.com");
+	const list =
+		u.pathname.replace(/^\/repos\/[^/]+\/[^/]+\//, "").replace(/^\/+/, "") ||
+		u.pathname;
+	const perPage = Number(u.searchParams.get("per_page")) || 30;
+	return `GitHub API list "${list}" has more than ${maxPages} pages: ${maxPages} pages and ${items} items were read, and the limit is ${maxPages} pages × per_page=${perPage} = ${maxPages * perPage} items (${url}); a partial read is refused (no verdict from part of the data)`;
 }
 
 function parseArgs(argv) {
