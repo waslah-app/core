@@ -58,6 +58,13 @@
 | [19](https://github.com/waslah-app/core/security/code-scanning/19) | `js/file-access-to-http` | `tools/doc-gate/doc-gate.mjs:378` | إيجابي كاذب | المضيفُ ثابت `api.github.com`؛ المسارُ من `GITHUB_REPOSITORY` ورقمِ الطلبِ من ملفِّ `GITHUB_EVENT_PATH` الذي يكتبه المشغّل (رقمٌ موجبٌ مُتحقَّق). طلبُ `GET` للقراءة فقط؛ لا يُرسَلُ محتوى ملف. مثل #8. | رفض `false positive` |
 | [20](https://github.com/waslah-app/core/security/code-scanning/20) | `js/file-access-to-http` | `tools/doc-gate/doc-gate.mjs:401` | إيجابي كاذب | مثل #19: `headArrival` يطلب `check-suites` للرأسِ من ملفِّ الحدث، والرأسُ يجب أن يُحلَّ في `git diff` أوّلاً (رفضٌ مغلق). `GET` فقط. | رفض `false positive` |
 
+## تصحيح 2027-01-02 — #18 و#19 (المحرك 1.1.1)
+
+- **#19 (`js/file-access-to-http`، `doc-gate.mjs:378`) — الحكم يتغيّر إلى «صحيح، منخفض».** حكم 2027-01-01 قال «المضيف ثابت `api.github.com`». هذا يصحّ للصفحة الأولى فقط: `fetchAllPages` يتبع رابط `Link: rel="next"` أيًّا كان مضيفه ويرسل إليه `Authorization: Bearer`. مسبار (FACT، محليًا): صفحة أولى تشير إلى `https://evil.example` فيُرسل الرمز إليه على 1.1.0. الخطورة منخفضة لأن الترويسة تأتي من GitHub عبر TLS، لكن الحكم المكتوب غير صحيح. الإصلاح: المحرك 1.1.1 يرفض أي أصل غير `https://api.github.com` قبل الطلب.
+- **#18 (`js/regex-injection`، `:236`) — الحكم «إيجابي كاذب» يبقى صحيحًا، والمصدر أُزيل.** 1.1.1 لا يبني `RegExp` من `--pr`؛ يستعمل `mentionsPrNumber` (بحث نصّي).
+- **#20 (`:401`):** المضيف ثابت فعلًا (`headArrival` يبني الرابط حرفيًا على `https://api.github.com`)، والحكم يبقى.
+- **ملاحظة مفتوحة:** `integrity.mjs` (`paged`، السطر 584) يتبع `Link: rel="next"` بالطريقة نفسها بلا فحص مضيف، ويتوقف صامتًا بعد 20 صفحة. حكم #9 يعتمد على الافتراض نفسه. يُعالج بترقية مستقلة للمدقّق (مسألة منفصلة)، لا في هذا الطلب.
+
 ## ما بقي
 
 - #2 يُغلق بدمج core#216. نسخ المحرك 1.1.0 إلى Market وMove Pro وTrust يغلق نظائره (market #49، move-pro #41،
