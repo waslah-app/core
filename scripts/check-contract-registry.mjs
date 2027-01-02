@@ -151,6 +151,8 @@ function listTs(dir, out = []) {
 const coreSource = listTs(join(root, "src")).map((f) => readFileSync(f, "utf8")).join("\n");
 const normalizeSource = readFileSync(join(root, "src/platform/eventing/normalize.ts"), "utf8");
 const appSource = readFileSync(join(root, "src/app.ts"), "utf8");
+// An event id is text, never a pattern: escape every RegExp metacharacter (CodeQL #3/#4).
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const coreParty = (entry, role) => (entry.parties ?? []).find((p) => p.repo === "wasla-core" && p.role === role);
 for (const entry of registry.contracts) {
   const where = `L4 ${entry.id}`;
@@ -164,8 +166,8 @@ for (const entry of registry.contracts) {
       else if (producer.status === "implemented" && !emitted) errors.push(`${where}: wasla-core producer is "implemented" but no code in src/ emits ${literal}`);
       else if (producer.status !== "implemented" && emitted) errors.push(`${where}: src/ emits ${literal} but the wasla-core producer is "${producer.status}"`);
     } else {
-      const normalised = new RegExp(`^\\s{2}${literal.replace(/\./g, "\\.")}:\\s*\\{`, "m").test(normalizeSource);
-      const subscribed = new RegExp(`bus\\.subscribe\\([^)]*${literal.replace(/\./g, "\\.")}`, "s").test(appSource);
+      const normalised = new RegExp(`^\\s{2}${escapeRegExp(literal)}:\\s*\\{`, "m").test(normalizeSource);
+      const subscribed = new RegExp(`bus\\.subscribe\\([^)]*${escapeRegExp(literal)}`, "s").test(appSource);
       const consumer = coreParty(entry, "consumer");
       const wired = normalised && subscribed;
       if (consumer?.status === "implemented" && !wired) {

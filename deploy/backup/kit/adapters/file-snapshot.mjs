@@ -5,7 +5,7 @@
 // multi-writer store. The caller must quiesce writers or point it at a copy.
 // Archive: for each file, one JSON header line {name,bytes} then the raw bytes.
 import { createHash } from 'node:crypto';
-import { closeSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, createWriteStream, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { BackupRefusal, BackupFailure } from '../crypto.mjs';
@@ -41,9 +41,11 @@ export function createFileSnapshotAdapter({ files }) {
       try {
         const raw = join(stage, '.archive');
         await pipeline(source, createWriteStream(raw, { mode: 0o600 }));
-        const size = statSync(raw).size;
+        // Size comes from the descriptor that is read, not from a second lookup of the
+        // path, so the file measured is the file parsed (CodeQL #7, TOCTOU).
         const fd = openSync(raw, 'r');
         try {
+          const size = fstatSync(fd).size;
           const entries = []; const seen = new Set(); let pos = 0;
           while (pos < size) {
             const line = readLine(fd, pos, size);

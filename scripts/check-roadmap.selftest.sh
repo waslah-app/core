@@ -52,4 +52,18 @@ must 0 "forced push, rewritten old head resolvable, ROADMAP in branch" CI=1 PUSH
 # good is an ancestor of bad: the pushed range (workflow only) is checked, not the
 # merge-base range (which contains a ROADMAP change and would pass).
 must 1 "forced flag does not widen a range whose before IS an ancestor" CI=1 PUSH_FORCED=true BASE_SHA="$good" HEAD_SHA="$bad"
+# CodeQL #13: a ref is one git argument, never shell text. Before the fix the
+# range was interpolated into execSync, so `;touch` ran a second command.
+marker="$repo/injected"
+must 1 "a ref carrying shell syntax is refused, not executed" CI=1 BASE_SHA="$base;touch $marker" HEAD_SHA="$docs"
+if [[ -e "$marker" ]]; then echo "check-roadmap self-test FAILED: BASE_SHA was run as a shell command"; exit 1; fi
+pass=$((pass + 1))
+# A ref that starts with "-" is an option to git, not a ref. Before the fix
+# `--output=<file>` made `git diff` write the file and the gate exited 0.
+optfile="$repo/opt-written"
+must 1 "a base ref that starts with - is refused (BASE_SHA)" CI=1 BASE_SHA="--output=$optfile" HEAD_SHA="$docs"
+must 1 "a base ref that starts with - is refused, locally too" CI= BASE_SHA="--output=$optfile" HEAD_SHA="$docs"
+must 1 "a head ref that starts with - is refused" CI=1 BASE_SHA="$base" HEAD_SHA="--output=$optfile"
+if [[ -e "$optfile" ]]; then echo "check-roadmap self-test FAILED: a ref reached git as an option"; exit 1; fi
+pass=$((pass + 1))
 echo "check-roadmap self-test: $pass cases"

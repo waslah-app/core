@@ -5,6 +5,76 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — #212 brought up to date with main; the mirror digest is pullable
+
+- Merged `origin/main` (`9dc0744a`) into the branch. The only conflict was this file, where both sides added entries at
+  the top. Both are kept, newest first. No code line was touched by the merge.
+- Measured (FACT, 2027-01-02, registry API, no docker daemon): `mirror.gcr.io/v2/library/node/manifests/sha256:91800df0…e214`
+  returns 200 `application/vnd.oci.image.index.v1+json`, and the body hashes to the same digest. The `linux/amd64` manifest
+  `sha256:4efb752c…` and its config `sha256:7df5359c…` (`NODE_VERSION=26.15.1`) return 200, and all four layers download
+  in full (28,253,783 · 3,312 · 57,207,495 · 445 bytes). So the pull in `ci.yml` cannot fail on a missing digest.
+
+## 2027-01-01 — check-roadmap refuses refs that start with "-"
+
+- Reviewer finding (LOW, reported 2027-01-01 on the round-13 cycle): after #13 moved git to `execFileSync`, a ref such
+  as `--output=<file>` still reached `git diff` as an option. Measured on main `8766dd80`: `BASE_SHA=--output=<file>`
+  wrote the file and the gate printed "Roadmap check passed" (exit 0).
+- Fix: `scripts/check-roadmap.mjs` refuses a base or head ref starting with `-` (exit 1, locally and in CI) before git
+  runs, resolves both refs with `git rev-parse --verify --end-of-options <ref>^{commit}`, and passes only the hex SHA to
+  `git diff … --`.
+- Test: three new cases in `scripts/check-roadmap.selftest.sh` (19 cases). They fail on the script from main (exit 0,
+  file written) and pass after the fix. In CI the refs come from the push/PR event, so this is defence in depth.
+
+## 2027-01-01 — CodeQL triage (round 13): four true positives fixed, register refreshed
+
+- Register `docs/governance/CODEQL_TRIAGE_2027-01-01.md` (replaces 2026-12-26): 13 open alerts re-read on the current
+  code. True 5 (#2 via doc-gate 1.1.0 core#216; #3, #4, #7, #13 here), false positive 6, test-only 2 (dismissed with a
+  comment citing the register).
+- #3/#4 reclassified true (FACT, local): `check-contract-registry.mjs` escaped only `.`, so registry id
+  `market.review.r?ated.v1` passed as wired and `(` crashed the gate. Now `escapeRegExp`; test
+  `tests/contract-registry-regex-literal.test.ts` 0/2 before, 2/2 after.
+- #13: `check-roadmap.mjs` runs git with `execFileSync` and an argument array. New self-test case: `BASE_SHA=<sha>;touch`
+  created the marker before (exit 0) and is refused after (exit 1). 15/15.
+- #7: `file-snapshot.mjs` restore sizes the archive with `fstatSync(fd)` on the descriptor it reads, inside
+  `try/finally`. Structural test `deploy/backup/kit/test/codeql-7.test.mjs` fails before, passes after; kit 27/27 (PG18).
+
+## 2026-12-30 — doc-gate 1.1.0 step 2: the engine bytes
+
+- `doc-gate.mjs`, `policy.json`, `ENGINE.sha256`, tests and README move to the bytes pinned in step 1
+  (`bf4aa77b…`, `4de82bd9…`). `node --test tools/doc-gate/` 86/86 over step 1, integrity included.
+
+## 2026-12-30 — doc-gate 1.1.0: the override is bound to the head and every event page is read (step 1 of 2)
+
+- Measured (FACT, engine 1.0.1 bytes `179e321d`): `labelActor` reads one page of 100 issue events. A two-page probe
+  (an approver labels then removes; a non-approver labels on page 2) returns `owner` while the last labeller is
+  `intruder`. And nothing binds the label to a head: a label placed on an earlier head stays valid after a new commit.
+- This PR pins the 1.1.0 bytes only: `doc-gate.mjs` `bf4aa77b106d7bbb470be3e3058adfd48001fb696113a241dd73cce2b4df8819`
+  and `policy.json` `4de82bd9b81f852bf743bcf79de9b701d711bf03b3716a34bcc33881ad8f947d`. No gate file changes.
+- Step 2 (stacked PR): every page via `Link: rel="next"` up to 50 then refuse; the label must post-date the head's
+  earliest check suite; 1.1.0 includes the 1.0.1 `--pr` fix. Five new tests; the two behavioural ones fail on 1.0.1.
+
+## 2026-12-30 — core#217: B-5 searches the age header, not the random payload
+
+- Measured (FACT, PR run 52694574502, job 163079173550, PG18): B-5 failed with `"dump" visible in 9a92a854…`. The rule
+  searched every byte of each age object, including the ChaCha20-Poly1305 payload, so a 4-byte word can match by
+  chance. PG18: push 77/0, PR 53/1; PG17: 77/0 and 54/0 (distribution in core#217).
+- Now (`deploy/backup/kit/test/opacity.mjs`): names and seals are checked exactly as before. For age objects the
+  forbidden words are searched in every header field that is not random by design: the version line, the stanza
+  types, and the arguments and body of any grease stanza (review R10-218-01). Every other header byte must be base64
+  of the length the age v1 grammar fixes (X25519 share, body and MAC = 32 bytes). No message prints content.
+- Out of scope, by design: a word inside the 43-character X25519 share, body or MAC is not detected. Those fields are
+  32 random bytes, and the grammar fixes only their length and alphabet. A test documents this limit.
+- `opacity.test.mjs` (7 cases, pure): a payload containing `dump` passes. A plain word is caught when it appears as a
+  stanza type, a grease argument, a grease body, a malformed share or body, an extra header line, a missing MAC, or in
+  the name. Mutations (FACT, local):
+  - no header grammar: 2/5 fail;
+  - no name check: 1/5 fail;
+  - the previous whole-bytes rule: 1/5 fail;
+  - no search in grease arguments: 1/7 fail;
+  - no search in grease bodies: 1/7 fail.
+- Not changed: B-5's names, seal schema and forbidden list; no check is weakened or skipped. NOT TESTED locally: B-5
+  itself (needs PostgreSQL and `age`); CI runs it on PG17 and PG18.
+
 ## 2026-12-29 — DEP-212-01: CI's mirror pull carries the Dockerfile's node digest (#212)
 
 - Measured on `3dff29d1` (dependabot): `Dockerfile` moved to `node:26-bookworm-slim@sha256:91800df0…e214`, but
