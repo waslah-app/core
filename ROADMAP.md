@@ -12,6 +12,8 @@
 - Regression (FACT): against the 1.1.0 bytes the new test file does not load (no `mentionsPrNumber`/`isGitHubApiUrl`),
   and the foreign-host probe sends the token to `evil.example`. With 1.1.1 it refuses with no second request.
 - `docs/governance/CODEQL_TRIAGE_2027-01-01.md`: the #19 verdict is corrected (true, low), and #18 is now fixed in code.
+- The triage file `docs/governance/CODEQL_TRIAGE_2027-01-01.md` now carries the verbatim probe output and the probe
+  script (cycle-15 directive §7). The integrity.mjs note points to #226/#227.
 
 ## 2027-01-02 — doc-gate 1.1.1: the token never leaves api.github.com; no pattern from input (step 1 of 2)
 
