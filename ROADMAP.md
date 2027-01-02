@@ -15,6 +15,8 @@
   100 delete (squash-merged or superseded), 17 follow their open PR, 4 need an owner decision, and 2 contradict owner
   decisions. One of those two is `fix/identity-legacy-conflict`: it adds `findIdentityByLegacy` and reads `legacy_id` on
   `POST /v1/identities`, which contradicts ADR 0037 (FACT, diff read). Nothing in 5b is deleted before review.
+- Reviewer finding WASLA-2027-0102-28 (MEDIUM): both tables now record the full 40-character head SHA, per owner
+  decision 2 (full SHAs only). They previously had 12 characters.
 
 ## 2027-01-01 — check-roadmap refuses refs that start with "-"
 
