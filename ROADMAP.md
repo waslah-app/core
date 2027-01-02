@@ -5,6 +5,15 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — integrity verifier 1.3.1: the token never leaves api.github.com; a long list is an error (step 2 of 2)
+
+- `integrity.mjs` 1.3.1: `isGitHubApiUrl` (origin `https://api.github.com`, no credentials) is checked before every
+  request, and a refusal is an error before sending. `paged` throws when `next` remains after `MAX_PAGES` (20). The
+  error ends `main` with exit 2 and no verdict, so the required check is absent and nothing merges (fail-closed).
+- Two tests (`PROBE 1.3.1: …`) fail on 1.3.0 ("Missing expected rejection") and pass here. `node --test tools/doc-gate/`
+  passes 88/88.
+- `docs/governance/CODEQL_TRIAGE_2027-01-02.md` corrects the verdict for CodeQL #9 to "true, low", with the probe
+  output and script. Tracked in #224.
 ## 2027-01-02 — branch verdicts: row 26 (`ci/f07-core-slug-step2`) kept, not deleted
 
 - Reviewer finding (cycle 16): the recorded reason ("the workflows on main name `waslah-app/core`") does not reproduce.
