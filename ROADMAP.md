@@ -5,6 +5,15 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — #212 brought up to date with main; the mirror digest is pullable
+
+- Merged `origin/main` (`9dc0744a`) into the branch. The only conflict was this file, where both sides added entries at
+  the top. Both are kept, newest first. No code line was touched by the merge.
+- Measured (FACT, 2027-01-02, registry API, no docker daemon): `mirror.gcr.io/v2/library/node/manifests/sha256:91800df0…e214`
+  returns 200 `application/vnd.oci.image.index.v1+json`, and the body hashes to the same digest. The `linux/amd64` manifest
+  `sha256:4efb752c…` and its config `sha256:7df5359c…` (`NODE_VERSION=26.15.1`) return 200, and all four layers download
+  in full (28,253,783 · 3,312 · 57,207,495 · 445 bytes). So the pull in `ci.yml` cannot fail on a missing digest.
+
 ## 2027-01-01 — check-roadmap refuses refs that start with "-"
 
 - Reviewer finding (LOW, reported 2027-01-01 on the round-13 cycle): after #13 moved git to `execFileSync`, a ref such
@@ -65,6 +74,20 @@
   - no search in grease bodies: 1/7 fail.
 - Not changed: B-5's names, seal schema and forbidden list; no check is weakened or skipped. NOT TESTED locally: B-5
   itself (needs PostgreSQL and `age`); CI runs it on PG17 and PG18.
+
+## 2026-12-29 — DEP-212-01: CI's mirror pull carries the Dockerfile's node digest (#212)
+
+- Measured on `3dff29d1` (dependabot): `Dockerfile` moved to `node:26-bookworm-slim@sha256:91800df0…e214`, but
+  `.github/workflows/ci.yml:341` still pulled `mirror.gcr.io/library/node@sha256:4a580776…ba2f`. The tagged image
+  did not match the `FROM` digest, so the build fetched the base from Docker Hub (job 161468766982) and the mirror
+  path was not exercised (FACT from the reviewer's log reading; not re-measured here).
+- `ci.yml:341` now pulls `@sha256:91800df0…e214`; `docs/hosting-readiness.md` names it.
+- `scripts/check-image-pins.mjs` (CI `verify`) adds `mirrorProblems`: every `mirror.gcr.io/library/<image>@sha256:<d>`
+  in `ci.yml` must equal a pinned `FROM` in `Dockerfile` or `image:` in `deploy/compose.yaml`; no mirror pull at all
+  also fails. Self-test 10 → 16 cases. On the old digest the gate exits 1 (`ci.yml:341 … differs from the pinned
+  node (91800df0…)`), on this branch 0. Mutations: digest compare off, unknown image accepted, no-mirror accepted —
+  all killed by the self-test; disabling the tree check is caught only by the tree run, not the self-test.
+- Not changed: the historical 2026-12-17 entry below still names `4a580776…` as the digest pinned then.
 
 ## 2026-12-28 — AF-ISO-02: the retrigger re-runs only this PR's runs
 

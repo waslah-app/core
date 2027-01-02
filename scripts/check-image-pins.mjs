@@ -13,6 +13,15 @@
  *
  *   node scripts/check-image-pins.mjs [--self-test] [file…]
  *
+ * DEP-212-01: CI pulls the Dockerfile's base image from mirror.gcr.io by digest
+ * (Docker Hub refuses runners). A mirror digest that differs from the
+ * Dockerfile `FROM` digest means CI built from Docker Hub and the mirror path
+ * was never tested, so `mirrorProblems` fails when any
+ * `mirror.gcr.io/library/<image>@sha256:<d>` in `.github/workflows/ci.yml` has
+ * no pin `<image>[:tag]@sha256:<d>` in a `Dockerfile` `FROM` or a
+ * `deploy/compose.yaml` `image:` (the CI service containers mirror those), or
+ * when ci.yml has none.
+ *
  * Standard library only. An `image:` or `FROM` line the parser cannot read is a
  * problem, never a pass.
  */
@@ -54,6 +63,26 @@ export function dockerfileProblems(text, file = "Dockerfile") {
   return problems;
 }
 
+export function mirrorProblems(ciText, pinnedText, file = ".github/workflows/ci.yml") {
+  const problems = [];
+  const from = new Map();
+  for (const raw of pinnedText.split("\n")) {
+    const m = raw.match(/^\s*(?:FROM\s+(?:--platform=\S+\s+)?|image:\s*["']?)([^\s:@"']+)(?::[^\s@"']+)?@sha256:([0-9a-f]{64})\b/i);
+    if (m) (from.get(m[1]) ?? from.set(m[1], new Set()).get(m[1])).add(m[2]);
+  }
+  let seen = 0;
+  ciText.split("\n").forEach((raw, i) => {
+    for (const m of raw.matchAll(/mirror\.gcr\.io\/library\/([^\s:@"']+)(?::[^\s@"']+)?@sha256:([0-9a-f]+)/g)) {
+      seen++;
+      const [, image, digest] = m;
+      if (!from.has(image)) problems.push(`${file}:${i + 1}: mirror ${image} has no pinned ${image} in Dockerfile or compose`);
+      else if (!from.get(image).has(digest)) problems.push(`${file}:${i + 1}: mirror ${image}@sha256:${digest.slice(0, 8)}… differs from the pinned ${image} (${[...from.get(image)].map((d) => d.slice(0, 8)).join(", ")}…)`);
+    }
+  });
+  if (!seen) problems.push(`${file}: no mirror.gcr.io/library/<image>@sha256 pull found (expected the Docker Hub mirror step)`);
+  return problems;
+}
+
 function check(file) {
   const text = readFileSync(file, "utf8");
   return /(^|\/)Dockerfile[^/]*$/.test(file) ? dockerfileProblems(text, file) : composeProblems(text, file);
@@ -61,6 +90,7 @@ function check(file) {
 
 function selfTest() {
   const D = "@sha256:" + "a".repeat(64);
+  const E = "@sha256:" + "b".repeat(64);
   const cases = [
     ["compose tag only", composeProblems("services:\n  db:\n    image: postgres:17\n").length, 1],
     ["compose quoted tag", composeProblems('services:\n  db:\n    image: "caddy:2"\n').length, 1],
@@ -72,6 +102,12 @@ function selfTest() {
     ["FROM pinned + stage", dockerfileProblems(`FROM node:26${D} AS build\nFROM build\n`).length, 0],
     ["FROM unknown stage", dockerfileProblems(`FROM node:26${D} AS build\nFROM builder\n`).length, 1],
     ["FROM platform pinned", dockerfileProblems(`FROM --platform=linux/amd64 node:26${D}\n`).length, 0],
+    ["mirror = FROM", mirrorProblems(`ref=mirror.gcr.io/library/node${D}\n`, `FROM node:26-slim${D} AS b\nFROM node:26-slim${D}\n`).length, 0],
+    ["mirror != FROM", mirrorProblems(`ref=mirror.gcr.io/library/node${E}\n`, `FROM node:26-slim${D}\n`).length, 1],
+    ["mirror image not in Dockerfile", mirrorProblems(`ref=mirror.gcr.io/library/caddy${D}\n`, `FROM node:26-slim${D}\n`).length, 1],
+    ["mirror = compose image", mirrorProblems(`image: "mirror.gcr.io/library/postgres:17${D}"\n`, `    image: postgres:17${D}\n`).length, 0],
+    ["mirror != compose image", mirrorProblems(`image: "mirror.gcr.io/library/postgres:17${E}"\n`, `    image: postgres:17${D}\n`).length, 1],
+    ["no mirror pull", mirrorProblems("run: docker build .\n", `FROM node:26-slim${D}\n`).length, 1],
   ];
   let bad = 0;
   for (const [name, got, want] of cases) {
@@ -91,6 +127,7 @@ if (args[0] === "--self-test") {
 }
 const files = args.length ? args : ["deploy/compose.yaml", "Dockerfile"];
 const problems = files.flatMap(check);
+if (!args.length) problems.push(...mirrorProblems(readFileSync(".github/workflows/ci.yml", "utf8"), readFileSync("Dockerfile", "utf8") + "\n" + readFileSync("deploy/compose.yaml", "utf8")));
 if (problems.length) {
   for (const p of problems) console.error(p);
   console.error(`image pins: ${problems.length} problem(s)`);
