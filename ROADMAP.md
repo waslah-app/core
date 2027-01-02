@@ -5,6 +5,13 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — Branch debt, step 5a: 326 fully merged remote branches deleted across five repos
+
+- Measured (FACT): `git rev-list --count origin/main..origin/<branch>` is `0` for 104 branches in core, 78 in trust,
+  88 in move-pro, 44 in tools and 12 in wasla-evidence (market: 0). None is the head or base of an open PR.
+- Each branch name and head SHA is recorded in `docs/governance/BRANCH_LOG-2027-01.md` before deletion, so any branch
+  can be restored from its SHA. Branches with commits ahead of `main` are not touched (Task 5b, a separate verdict table).
+
 ## 2027-01-01 — check-roadmap refuses refs that start with "-"
 
 - Reviewer finding (LOW, reported 2027-01-01 on the round-13 cycle): after #13 moved git to `execFileSync`, a ref such
