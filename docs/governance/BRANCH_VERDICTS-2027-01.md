@@ -34,7 +34,7 @@ Rules applied: an open PR means the branch follows its PR. A merged PR whose hea
 | `fix/trust-registry-relay` | `7c5c78f319ff7475a9fd6b52f1c8691de46ffcc8` | 2 | 2 | 2026-12-13 | #129 merged | يُهجر ويُحذف | رأس الفرع = رأس #129 المدموج (squash)؛ لا محتوى مفقود. |
 | `registry/trust-relay-ops` | `5077c4558c374f14e64f8d0176510de4af23261e` | 1 | 0 | 2026-12-13 | #133 merged | يُهجر ويُحذف | رأس الفرع = رأس #133 المدموج (squash)؛ لا محتوى مفقود. |
 | `fix/identity-register-race` | `f0d6acb80e480bbdcb20a6b9fe8a76b0faad3420` | 4 | 2 | 2026-12-14 | #141 closed | يُهجر ويُحذف | #141 مستبدَل بـ#151 المدموج. |
-| `ci/f07-core-slug-step2` | `b355bd785caf92d1858b11133d6f3a12b11ecee9` | 1 | 1 | 2026-12-15 | — | يُهجر ويُحذف | بلا طلب؛ سير العمل على main يسمّي `waslah-app/core` (grep). |
+| `ci/f07-core-slug-step2` | `b355bd785caf92d1858b11133d6f3a12b11ecee9` | 1 | 1 | 2026-12-15 | — | يحتاج قرار مالك | **صُحِّح (E-26):** تغييرُه غيرُ موجودٍ على main، ولا طلبَ له؛ مشطوبٌ من قائمةِ الحذف. |
 | `gov/codeowners-xuuux-voox` | `9f823191fdd0652cc39219bf34db91db88398676` | 8 | 1 | 2026-12-15 | #146 closed | يخالف قرار مالك — يُغلق ويُحذف | #146 أُغلق: قاعدة مالك وحيد تخالف قرار §6.1 (أربعة مالكين). مستبدَل بـ#177. |
 | `fix/identity-legacy-conflict` | `c1848a3800d44b74601b01a4e8acd349c44df3da` | 11 | 6 | 2026-12-16 | #152 closed | يخالف قرار مالك — يُغلق ويُحذف | FACT: يضيف `findIdentityByLegacy` ويقرأ `input.legacy_id`/`source_system` في `POST /v1/identities`؛ ADR 0037 يزيل ذلك. #152 أُغلق مستبدَلًا بـ#179. |
 | `fix/core-runtime-least-privilege` | `359dd9fac964ff0ca7251781ebeb0fe5309ff871` | 2 | 2 | 2026-12-17 | #168 closed | يُهجر ويُحذف | #168 مستبدَل بـ#149 المدموج؛ الدور `wasla_core_app` على main. |
@@ -154,8 +154,8 @@ Rules applied: an open PR means the branch follows its PR. A merged PR whose hea
 
 ## Totals
 
-- يُهجر ويُحذف: 100
-- يحتاج قرار مالك: 4
+- يُهجر ويُحذف: 99
+- يحتاج قرار مالك: 5
 - يخالف قرار مالك — يُغلق ويُحذف: 2
 - يُدمج عبر طلبه: 17
 
@@ -205,4 +205,25 @@ origin/main:.github/workflows/ci.yml:49:          bash scripts/action-pins-check
 ```
 
 سيرا البوابةِ على `main` مثبَّتان على SHA كاملٍ بإصدارٍ أحدث (v7)، والحارسُ مع اختبارِه السالبِ يعملُ في `ci.yml`. فالفرعُ متجاوَز.
+
+## إثباتُ الصفّ 26 وتصحيحُ حكمِه (شرطُ المراجع، الدورة 16)
+
+**E-26: `ci/f07-core-slug-step2` @ `b355bd785caf92d1858b11133d6f3a12b11ecee9`.** السببُ المسجَّلُ سابقًا («سيرُ العملِ على main يسمّي `waslah-app/core`») **خاطئ**. أعدتُ التحقّقَ على core `main` `aebe0d473986164b126c5cb6e489a29d844864b4`:
+
+```
+$ git grep -c "waslah-app/core" origin/main -- .github/workflows
+(لا مخرج: صفرُ مطابقة)
+$ git grep -n "Canonical policy" origin/main -- .github/workflows
+origin/main:.github/workflows/doc-gate-integrity.yml:2:# Canonical policy: uxxxug/wasla-core · docs/governance/DOCUMENTATION_RULE.md §4 · ADR 0023 (amendment 2)
+origin/main:.github/workflows/doc-gate.yml:3:# Canonical policy: uxxxug/wasla-core · docs/governance/DOCUMENTATION_RULE.md
+$ git diff --stat origin/main...origin/ci/f07-core-slug-step2
+ .github/workflows/doc-gate-integrity.yml | 2 +-
+ .github/workflows/doc-gate.yml           | 2 +-
+ ROADMAP.md                               | 5 +++++
+```
+
+- الفرعُ يحملُ commitًا واحدًا. يغيّرُ سطرَ التعليقِ «Canonical policy» في ملفَّي البوّابةِ إلى `waslah-app/core`.
+- هذا التغييرُ **غيرُ موجودٍ على main**. ولا طلبَ يحفظُ محتواه (`gh pr list --head ci/f07-core-slug-step2 --state all` ⇒ `[]`).
+- فالحكمُ «يحتاج قرار مالك»، والفرعُ **مشطوبٌ من قائمةِ الحذف**. عددُ الفروعِ المقترحِ حذفُها صارَ 99.
+- تغييرُ ملفِّ سيرِ عملِ البوّابةِ يمرُّ بخطوتَي البصمة. إن أرادَه المالك، فطلبٌ جديدٌ بخطوتين. وإلّا فيُحذَفُ بقرارٍ مسجَّل.
 
