@@ -5,6 +5,21 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — integrity verifier 1.3.1: the token never leaves api.github.com; a long list is an error (step 1 of 2)
+
+- Measured (FACT, local probe on the 1.3.0 bytes `f788cbdd2796a2612252353db4a134391de25e8dd3ed4fd553d9ac270239ca21`):
+  `paged` follows any `Link: rel="next"` URL and `api` sends `Authorization: Bearer <token>` to it. A first page that
+  points `next` at `https://evil.example` records a second call to `evil.example` with the token. A 25-page list returns
+  20 items and no error. The triage verdict for CodeQL #9 is corrected in step 2. Tracked in #224.
+- This PR pins the 1.3.1 bytes only: `integrity.mjs` `773d4d13b753d61c9363b69784df6c739e7ab50c11d829e62c4ea915f580aa93`,
+  `integrity.test.mjs` `afa76a0f157aa935ef16bcd0397145603e2e06b86790f68a1fce58579c17defb`, `INTEGRITY.sha256`
+  `f5dc9e9b19cdf39393ab5a53877a481661c142a037ef8781196ec7a21f947cd4`. No gate file changes.
+- Step 2 (stacked PR): an origin check before every request and an explicit error past `MAX_PAGES` (20), with two
+  tests that fail on 1.3.0 and pass on 1.3.1. Market and Move Pro follow with their own two steps.
+- BLOCKED_BY_OWNER (FACT): Trust runs `integrity.mjs` 1.5.0 (`92cad2940c49b0f4…`, built in Trust, 2026-12-29/30), not
+  Core's 1.3.0. 1.5.0 has the same two defects. Fixing it in Trust breaks "engine and verifier changes start in Core";
+  porting 1.5.0 into Core first is an owner decision.
+
 ## 2027-01-01 — check-roadmap refuses refs that start with "-"
 
 - Reviewer finding (LOW, reported 2027-01-01 on the round-13 cycle): after #13 moved git to `execFileSync`, a ref such
