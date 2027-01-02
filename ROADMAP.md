@@ -5,6 +5,18 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — PRODUCT_CAPABILITY_MAP corrected against code (core#219, R10-INV-C01/C02)
+
+- Documentation only; no code change. Measured on market `a4516c6f5ed260103a914643647935c0526e33cb` and trust
+  `4dbb5f9e7e578e2ff4c2b2e72c056509d1ef096a`.
+- C01: the three Market rows said "deployed (health check)". They now say "not deployed". The observability
+  targets are all `.invalid`, `infra/render/` was removed by CLM-0910 · ADR-082, and the six `onrender.com`
+  `/health` URLs return 404 (2026-12-30 and 2027-01-02T05:48Z). P-1 and §6 are restated; the old wording is kept
+  as a dated note.
+- C02: §1-أ now describes `waslah-app/trust` as it is: public, 14 migrations and 33 tables, native accounts,
+  verification, OTP, outbox, and CI green on main (run 53146890014). T-1/T-2/T-7 cite paths and the trust SHA, and
+  `GET /v1/me/export` (`src/http/app.ts:474`) replaces "no self-export". P-5 is corrected.
+
 ## 2027-01-01 — check-roadmap refuses refs that start with "-"
 
 - Reviewer finding (LOW, reported 2027-01-01 on the round-13 cycle): after #13 moved git to `execFileSync`, a ref such
