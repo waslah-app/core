@@ -5,6 +5,18 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — integrity verifier 1.3.2: the over-limit error names the list and counts; 2000-item limit documented (step 1 of 2)
+
+- Reviewer directive (cycle 16, §5): the `MAX_PAGES` error in 1.3.1 names only the URL and the page limit. 1.3.2 names
+  the list (path without `/repos/{owner}/{repo}/`), the pages and items read, and the limit in items
+  (`MAX_PAGES` × `per_page` = 20 × 100 = 2000 for every list Core reads). The limit is recorded as a known constraint in
+  `tools/doc-gate/README.md`.
+- This PR pins the 1.3.2 bytes only: `integrity.mjs` `cdae8e7409f97d2eed84c9df8179d36f21e5d92eff28abcb8fd996251b12bbba`,
+  `integrity.test.mjs` `c53a4f9f4ab926d79389f2f378b17288871490172318f9b2a1e18455f741af15`, `INTEGRITY.sha256`
+  `32b69a053463ee695c3b05eee1eaf70de4dac19afa12a7fad24810a31f5290bf`. No gate file changes. Stacked on the 1.3.1
+  step-2 branch (#227); it merges after #226 and #227.
+- Step 2 (stacked PR) changes the three files. Market and Move Pro follow with their own two steps after Core.
+
 ## 2027-01-02 — integrity verifier 1.3.1: the token never leaves api.github.com; a long list is an error (step 2 of 2)
 
 - `integrity.mjs` 1.3.1: `isGitHubApiUrl` (origin `https://api.github.com`, no credentials) is checked before every
