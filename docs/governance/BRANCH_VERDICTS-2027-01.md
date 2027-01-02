@@ -79,7 +79,7 @@ Rules applied: an open PR means the branch follows its PR. A merged PR whose hea
 | `fix/tr8-atomic-attempt-limits` | `20dbf53a01a0158d8a11be0500266d9dba28c963` | 1 | 0 | 2026-12-13 | #75 merged | يُهجر ويُحذف | رأس الفرع = رأس #75 المدموج (squash)؛ لا محتوى مفقود. |
 | `fix/tr8-p4-throttle-nfkc` | `f081f3f8035b14290be71810f0cf78e5e9cc02b4` | 1 | 0 | 2026-12-13 | #77 merged | يُهجر ويُحذف | رأس الفرع = رأس #77 المدموج (squash)؛ لا محتوى مفقود. |
 | `gov/ci-pin-0453cb3` | `65a9310595020f12f35a822ba6a546cfb73c1fd4` | 1 | 0 | 2026-12-13 | #79 merged | يُهجر ويُحذف | رأس الفرع = رأس #79 المدموج (squash)؛ لا محتوى مفقود. |
-| `ci/f07c-slug-step2` | `b3470278d4dd95732a831c046b839e900dc00e3e` | 1 | 1 | 2026-12-15 | — | يُهجر ويُحذف | بلا طلب؛ سير العمل على main يجلب من `waslah-app` (grep). |
+| `ci/f07c-slug-step2` | `b3470278d4dd95732a831c046b839e900dc00e3e` | 1 | 1 | 2026-12-15 | — | يُهجر ويُحذف | بلا طلب؛ سير العمل على main يجلب من `waslah-app`. الإثبات في §«إثباتُ الصفّين 61 و78» أدناه (E-61). |
 | `ops/trust-local-hosting` | `2e31c28ee191c0020517c5a38ac0981c2a78a1fa` | 11 | 5 | 2026-12-17 | #107 merged | يُهجر ويُحذف | رأس الفرع = رأس #107 المدموج (squash)؛ لا محتوى مفقود. |
 | `gates/pin-ci-core-179` | `64a84053718792d0362839daa87a5240fed9c868` | 3 | 0 | 2026-12-19 | #112 closed | يُهجر ويُحذف | الطلب مغلق بسبب مكتوب (مستبدَل)؛ انظر آخر تعليق. |
 | `test/issue-36-device-matrix` | `12bd5b5268ff2d470b8af78cc689bf361b4237a6` | 2 | 2 | 2026-12-21 | #119 merged | يُهجر ويُحذف | رأس الفرع = رأس #119 المدموج (squash)؛ لا محتوى مفقود. |
@@ -103,7 +103,7 @@ Rules applied: an open PR means the branch follows its PR. A merged PR whose hea
 | `docs/d2-identity-link-evidence` | `e601122863a3723a98082f5d310582f7fc499539` | 11 | 8 | 2026-12-06 | #19 closed | يُهجر ويُحذف | الطلب مغلق بسبب مكتوب (مستبدَل)؛ انظر آخر تعليق. |
 | `feat/p1-7-identity-link-roundtrip` | `98516496ab8697de2a30b7bf2f17e02c62d4d195` | 6 | 5 | 2026-12-06 | #16 merged | يُهجر ويُحذف | رأس الفرع = رأس #16 المدموج (squash)؛ لا محتوى مفقود. |
 | `gate/dependency-policy` | `66f8a4ddd96007948747fb89fb3bbebcb26336ea` | 1 | 1 | 2026-12-06 | #17 closed | يُهجر ويُحذف | الطلب مغلق بسبب مكتوب (مستبدَل)؛ انظر آخر تعليق. |
-| `ci/gate-pins` | `7b2de166f1a6b041638db69d244080af9bcb91b3` | 1 | 1 | 2026-12-07 | — | يُهجر ويُحذف | بلا طلب منذ 2026-12-07؛ تثبيت سيرَي البوابة موجود على main بآلية لاحقة. |
+| `ci/gate-pins` | `7b2de166f1a6b041638db69d244080af9bcb91b3` | 1 | 1 | 2026-12-07 | — | يُهجر ويُحذف | بلا طلب منذ 2026-12-07؛ تثبيت سيرَي البوابة موجود على main بآلية لاحقة. الإثبات في §«إثباتُ الصفّين 61 و78» أدناه (E-78). |
 | `dependabot/github_actions/actions/download-artifact-8.0.2` | `8c3e0e91a31425fd8eb6eb0d2b80ca65cfd38536` | 1 | 1 | 2026-12-07 | #31 closed | يُهجر ويُحذف | طلب Dependabot مغلق بلا دمج؛ Dependabot يعيد فتحه إن بقيت الترقية مستحقة. |
 | `design/move-marketplace` | `faf5c49118945ee896aaa59dd703a2ad1f24c208` | 3 | 3 | 2026-12-07 | #23 merged | يُهجر ويُحذف | رأس الفرع = رأس #23 المدموج (squash)؛ لا محتوى مفقود. |
 | `docs/p13-plan-consistency` | `a8e0078c9dd9d176347c4c1e733cae0618d6ede2` | 2 | 2 | 2026-12-08 | #37 merged | يُهجر ويُحذف | رأس الفرع = رأس #37 المدموج (squash)؛ لا محتوى مفقود. |
@@ -158,3 +158,51 @@ Rules applied: an open PR means the branch follows its PR. A merged PR whose hea
 - يحتاج قرار مالك: 4
 - يخالف قرار مالك — يُغلق ويُحذف: 2
 - يُدمج عبر طلبه: 17
+
+## إثباتُ الصفّين 61 و78 (شرطُ المراجع، الدورة 16)
+
+الرقمانِ 61 و78 هما ترقيمُ جدولِ الفروعِ المئةِ المقترحِ حذفُها الذي سُلِّمَ للمالك. وهما في هذا الملفِّ صفّا `ci/f07c-slug-step2` (trust) و`ci/gate-pins` (move-pro) أعلاه.
+
+### E-61: ‏`trust` · `ci/f07c-slug-step2` (`b3470278d4dd95732a831c046b839e900dc00e3e`)
+
+ما يغيّرُه الفرع (FACT، `git diff origin/main...b3470278d4dd95732a831c046b839e900dc00e3e`): يستبدلُ `uxxxug/wasla-core` بـ`waslah-app/core`، و`uxxxug/wasla-move-pro` بـ`waslah-app/move-pro`، في `.github/workflows/`.
+
+على `trust` `main` ‏`4dbb5f9e7e578e2ff4c2b2e72c056509d1ef096a`:
+
+```
+$ git grep -n "uxxxug/wasla" origin/main -- .github/workflows | wc -l
+0
+$ git grep -n -E "fetch (core|move-pro) waslah-app|repository: waslah-app/core" origin/main -- .github/workflows
+origin/main:.github/workflows/ci.yml:58:          fetch core waslah-app/core e5b93e683dc6fb5b771fb71290aa0934344c26e8 "$RUNNER_TEMP/src/core" db/migrations/0023_trust_network.sql
+origin/main:.github/workflows/ci.yml:59:          fetch move-pro waslah-app/move-pro 684aaa29b7408d1e2acddb658091c2d84c16b267 "$RUNNER_TEMP/src/move-pro" supabase/migrations
+origin/main:.github/workflows/ci.yml:155:          repository: waslah-app/core
+origin/main:.github/workflows/core-pin-freshness-warn.yml:20:        with: { repository: waslah-app/core, path: .wasla-core, fetch-depth: 0, persist-credentials: false }
+```
+
+فما يطلبُه الفرعُ قائمٌ على `main`، ولا إشارةَ فيها إلى المستودعاتِ القديمة.
+
+### E-78: ‏`move-pro` · `ci/gate-pins` (`7b2de166f1a6b041638db69d244080af9bcb91b3`)
+
+ما يغيّرُه الفرع (FACT):
+- يثبّتُ `actions/checkout` و`actions/setup-node` على SHA كامل، بدلًا من `@v4`.
+- يضيفُ الحارسَ `scripts/action-pins-check.sh` مع اختبارِه السالب.
+
+على `move-pro` `main` ‏`dd0d63364470854fe59e8ef1ade21d00919c0a13`:
+
+```
+$ git grep -n -E "uses: actions/(checkout|setup-node)@" origin/main -- .github/workflows/doc-gate.yml .github/workflows/doc-gate-integrity.yml
+origin/main:.github/workflows/doc-gate-integrity.yml:37:      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+origin/main:.github/workflows/doc-gate-integrity.yml:43:      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+origin/main:.github/workflows/doc-gate.yml:47:      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+origin/main:.github/workflows/doc-gate.yml:52:      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+origin/main:.github/workflows/doc-gate.yml:126:      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+origin/main:.github/workflows/doc-gate.yml:130:      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+$ git grep -n -E "uses: [^ ]+@v[0-9]" origin/main -- .github/workflows/doc-gate.yml .github/workflows/doc-gate-integrity.yml | wc -l
+0
+$ git grep -n "action-pins-check" origin/main -- .github/workflows/ci.yml
+origin/main:.github/workflows/ci.yml:48:          bash scripts/action-pins-check.sh --self-test
+origin/main:.github/workflows/ci.yml:49:          bash scripts/action-pins-check.sh
+```
+
+سيرا البوابةِ على `main` مثبَّتان على SHA كاملٍ بإصدارٍ أحدث (v7)، والحارسُ مع اختبارِه السالبِ يعملُ في `ci.yml`. فالفرعُ متجاوَز.
+

@@ -12,6 +12,7 @@
 - Each branch name and head SHA is recorded in `docs/governance/BRANCH_LOG-2027-01.md` before deletion, so any branch
   can be restored from its SHA. Branches with commits ahead of `main` are not touched (Task 5b, a separate verdict table).
 - Task 5b: `docs/governance/BRANCH_VERDICTS-2027-01.md` gives a verdict for each of the 123 branches ahead of `main`:
+- 2027-01-02 (cycle 16, reviewer condition on #225): proof lines E-61 (trust `ci/f07c-slug-step2`) and E-78 (move-pro `ci/gate-pins`) added to `BRANCH_VERDICTS-2027-01.md`, each with the `git grep` command and its output on main. Branch deletion waits for this table to merge.
   100 delete (squash-merged or superseded), 17 follow their open PR, 4 need an owner decision, and 2 contradict owner
   decisions. One of those two is `fix/identity-legacy-conflict`: it adds `findIdentityByLegacy` and reads `legacy_id` on
   `POST /v1/identities`, which contradicts ADR 0037 (FACT, diff read). Nothing in 5b is deleted before review.
