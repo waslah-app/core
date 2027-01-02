@@ -5,6 +5,16 @@
 > `docs/governance/DOCUMENTATION_RULE.md`. This file is the Core ledger the gate requires for every
 > implementation change.
 
+## 2027-01-02 — integrity verifier 1.3.1: the token never leaves api.github.com; a long list is an error (step 2 of 2)
+
+- `integrity.mjs` 1.3.1: `isGitHubApiUrl` (origin `https://api.github.com`, no credentials) is checked before every
+  request, and a refusal is an error before sending. `paged` throws when `next` remains after `MAX_PAGES` (20). The
+  error ends `main` with exit 2 and no verdict, so the required check is absent and nothing merges (fail-closed).
+- Two tests (`PROBE 1.3.1: …`) fail on 1.3.0 ("Missing expected rejection") and pass here. `node --test tools/doc-gate/`
+  passes 88/88.
+- `docs/governance/CODEQL_TRIAGE_2027-01-02.md` corrects the verdict for CodeQL #9 to "true, low", with the probe
+  output and script. Tracked in #224.
+
 ## 2027-01-02 — integrity verifier 1.3.1: the token never leaves api.github.com; a long list is an error (step 1 of 2)
 
 - Measured (FACT, local probe on the 1.3.0 bytes `f788cbdd2796a2612252353db4a134391de25e8dd3ed4fd553d9ac270239ca21`):
